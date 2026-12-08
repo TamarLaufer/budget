@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Provider } from "react-redux";
 
+import { isPaymentCaptureTestAvailable } from "../../modules/payment-capture-test";
 import { errorMessage } from "../api/errorMessage";
 import { AppLockGate } from "../appLock/AppLockGate";
 import { isFirebaseConfigured } from "../auth/firebase";
@@ -90,6 +91,10 @@ function AppStack({ phase }: { phase: AppPhase }) {
         <Stack.Screen name="category/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="budgets" options={{ headerShown: true }} />
         <Stack.Screen name="practice" options={{ headerShown: true }} />
+      </Stack.Protected>
+      {/* Development builds only: the module is not linked into any other build. */}
+      <Stack.Protected guard={phase === "ready" && isPaymentCaptureTestAvailable}>
+        <Stack.Screen name="payment-capture-test" options={{ headerShown: true }} />
       </Stack.Protected>
     </Stack>
   );

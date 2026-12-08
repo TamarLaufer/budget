@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Switch } from "react-native";
 
+import { isPaymentCaptureTestAvailable } from "../../../modules/payment-capture-test";
 import type { InvitableRole, MemberDto } from "../../../shared/api";
 import { errorMessage, messageFromUnknown } from "../../api/errorMessage";
 import { isBiometricPlatform } from "../../appLock/biometrics";
@@ -75,6 +76,9 @@ export default function SettingsScreen() {
       {canManage ? <InvitationsSection /> : null}
       <PaymentMethodsSection canManage={canManage} />
       {__DEV__ ? <Button label={strings.ANIMATION_PRACTICE} variant="link" onPress={() => router.push("/practice")} /> : null}
+      {isPaymentCaptureTestAvailable ? (
+        <Button label={strings.PAYMENT_CAPTURE_TEST} variant="link" onPress={() => router.push("/payment-capture-test")} />
+      ) : null}
       <Button label={strings.SIGN_OUT} variant="danger" onPress={() => void signOut()} />
     </ScrollScreen>
   );

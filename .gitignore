@@ -49,3 +49,6 @@ build-error.log
 service-account*.json
 google-services.json
 *firebase-adminsdk*.json
+
+# Gradle output of local Expo modules
+modules/*/android/build/
