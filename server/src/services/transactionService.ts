@@ -5,7 +5,8 @@ import * as transactionsRepository from "../repositories/transactionsRepository.
 import type { TransactionData, TransactionFilter } from "../repositories/transactionsRepository.js";
 import type { AuthContext, HouseholdContext } from "../types/auth.js";
 import { dateOnlyToDate, dateToDateOnly, monthRange, yearRange } from "../utils/dates.js";
-import { badRequest, forbidden, notFound } from "../utils/errors.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { badRequest, conflict, forbidden, notFound } from "../utils/errors.js";
 import { toTransactionDto } from "../utils/serializers.js";
 import type { CreateTransactionInput, UpdateTransactionInput } from "../validators/resourceValidators.js";
 import { MANAGER_ROLES } from "../middleware/requireHousehold.js";
@@ -96,11 +97,26 @@ async function validateReferences(
   }
 }
 
+type TransactionRow = NonNullable<Awaited<ReturnType<typeof transactionsRepository.findByImportId>>>;
+
+/**
+ * An import id already used in this household: the same import retried, so its transaction is
+ * returned instead of creating another. A different amount or type under the same id means the
+ * client reused an id for another payment; that is refused rather than silently ignored.
+ */
+function replayedImport(existing: TransactionRow, data: TransactionData): TransactionDto {
+  if (existing.type !== data.type || existing.amountAgorot !== data.amountAgorot) {
+    throw conflict("IMPORT_ID_CONFLICT", "This import id was already used for a different transaction");
+  }
+  return toTransactionDto(existing);
+}
+
+/** `created` is false when an import id was replayed and the existing transaction is returned. */
 export async function create(
   ctx: HouseholdContext,
   auth: AuthContext,
   input: CreateTransactionInput,
-): Promise<TransactionDto> {
+): Promise<{ transaction: TransactionDto; created: boolean }> {
   const data: TransactionData = {
     type: input.type,
     amountAgorot: input.amountAgorot,
@@ -111,8 +127,24 @@ export async function create(
     paymentMethodId: input.paymentMethodId ?? null,
     incomeSource: input.incomeSource ?? null,
   };
+  const importId = input.importId ?? null;
+  if (importId) {
+    // Checked before validation: a retry still succeeds after, say, its category was deactivated.
+    const existing = await transactionsRepository.findByImportId(ctx.householdId, importId);
+    if (existing) return { transaction: replayedImport(existing, data), created: false };
+  }
   await validateReferences(ctx, data);
-  return toTransactionDto(await transactionsRepository.create(ctx.householdId, auth.user.id, data));
+  try {
+    const transaction = await transactionsRepository.create(ctx.householdId, auth.user.id, data, importId);
+    return { transaction: toTransactionDto(transaction), created: true };
+  } catch (error) {
+    // Two concurrent submissions of the same import: the unique index lets only one insert win.
+    if (importId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const existing = await transactionsRepository.findByImportId(ctx.householdId, importId);
+      if (existing) return { transaction: replayedImport(existing, data), created: false };
+    }
+    throw error;
+  }
 }
 
 /** Any member may record transactions; only the creator or an OWNER/ADMIN may change them. */

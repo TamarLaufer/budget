@@ -149,7 +149,12 @@ export const createTransactionsController = (budgetAlerts: BudgetAlerts) => ({
   create: (async (req, res) => {
     const body = createTransactionSchema.parse(req.body);
     const household = getHousehold(req);
-    const transaction = await transactionService.create(household, getAuth(req), body);
+    const { transaction, created } = await transactionService.create(household, getAuth(req), body);
+    // A replayed import was already counted when it was first created.
+    if (!created) {
+      res.status(200).json(transaction);
+      return;
+    }
     await budgetAlerts.afterExpenseSaved(household.householdId, transaction);
     res.status(201).json(transaction);
   }) satisfies RequestHandler,

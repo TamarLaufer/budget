@@ -113,6 +113,29 @@ class PaymentCaptureTestModule : Module() {
       }
     }
 
+    // Real Wallet imports (opt-in). Native stores candidates; JS parses them and, only when the user
+    // approves one, submits it.
+
+    Function("getWalletImportSettings") {
+      WalletImportStore.settings(context) + mapOf("verifiedSourceCount" to WalletCapture.VERIFIED_SOURCES.size)
+    }
+
+    Function("setWalletImportSettings") { enabled: Boolean, categoryId: String?, householdId: String? ->
+      WalletImportStore.saveSettings(context, enabled, categoryId, householdId)
+    }
+
+    Function("getWalletEvents") {
+      WalletImportStore.list(context)
+    }
+
+    Function("updateWalletEvent") { importId: String, changes: Map<String, Any?> ->
+      WalletImportStore.update(context, importId, changes)
+    }
+
+    Function("cancelWalletReviewNotification") { importId: String ->
+      WalletReviewNotification.cancel(context, importId)
+    }
+
     /** Asks the system to bind the listener again, when access is granted but it is not connected. */
     Function("requestRebind") {
       NotificationListenerService.requestRebind(listenerComponent)

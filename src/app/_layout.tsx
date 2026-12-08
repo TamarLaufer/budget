@@ -95,6 +95,8 @@ function AppStack({ phase }: { phase: AppPhase }) {
       {/* Development builds only: the module is not linked into any other build. */}
       <Stack.Protected guard={phase === "ready" && isPaymentCaptureTestAvailable}>
         <Stack.Screen name="payment-capture-test" options={{ headerShown: true }} />
+        <Stack.Screen name="wallet-imports" options={{ headerShown: true }} />
+        <Stack.Screen name="wallet-review/[importId]" options={{ headerShown: true }} />
       </Stack.Protected>
     </Stack>
   );

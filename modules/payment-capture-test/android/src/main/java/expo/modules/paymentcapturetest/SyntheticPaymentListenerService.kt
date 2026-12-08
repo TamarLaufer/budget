@@ -6,8 +6,9 @@ import android.util.Log
 
 /**
  * Receives every notification the system shares with listeners, and keeps only Spendo's own
- * synthetic test payments (see [SyntheticPayment.fromNotification]). Everything else is dropped
- * before its content is read; nothing about it is stored or logged.
+ * synthetic test payments (see [SyntheticPayment.fromNotification]) and, once the user opts in,
+ * Wallet payments from a verified source (see [WalletCapture.fromNotification]). Everything else
+ * is dropped before its content is read; nothing about it is stored or logged.
  *
  * Runs whether or not Spendo's UI is open, once the user grants notification-listener access.
  */
@@ -34,9 +35,19 @@ class SyntheticPaymentListenerService : NotificationListenerService() {
   }
 
   private fun capture(sbn: StatusBarNotification) {
-    val event = SyntheticPayment.fromNotification(this, sbn) ?: return
-    val stored = SyntheticPaymentStore.add(this, event)
-    Log.i(TAG, if (stored) "Captured synthetic event ${event.id}" else "Duplicate synthetic event ${event.id} ignored")
+    val synthetic = SyntheticPayment.fromNotification(this, sbn)
+    if (synthetic != null) {
+      val stored = SyntheticPaymentStore.add(this, synthetic)
+      Log.i(TAG, if (stored) "Captured synthetic event ${synthetic.id}" else "Duplicate synthetic event ${synthetic.id} ignored")
+      return
+    }
+    // Real Wallet payments: only with the user's opt-in and from a verified source; see WalletCapture.
+    val wallet = WalletCapture.fromNotification(this, sbn) ?: return
+    val stored = WalletImportStore.add(this, wallet)
+    // A new candidate only: a redelivered, approved or rejected payment never prompts again.
+    if (stored) WalletReviewNotification.post(this, wallet)
+    // The id is an opaque hash; the notification's content is never logged.
+    Log.i(TAG, if (stored) "Captured Wallet payment ${wallet.importId}" else "Duplicate Wallet payment ${wallet.importId} ignored")
   }
 
   companion object {

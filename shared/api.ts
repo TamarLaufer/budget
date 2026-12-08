@@ -194,9 +194,14 @@ export interface CreateTransactionRequest {
   paymentMethodId?: string | null;
   incomeSource?: string | null;
   subCategoryId?: string | null;
+  /**
+   * Stable id of an automatic import (create only). Sending the same id again returns the
+   * transaction already created for it (HTTP 200) instead of creating another.
+   */
+  importId?: string;
 }
 
-export type UpdateTransactionRequest = Partial<CreateTransactionRequest>;
+export type UpdateTransactionRequest = Partial<Omit<CreateTransactionRequest, "importId">>;
 
 export interface TransactionListQuery {
   year?: number;

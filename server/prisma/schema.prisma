@@ -214,6 +214,10 @@ model Transaction {
   transactionDate DateTime        @db.Date
   paymentMethodId String?         @db.Uuid
   incomeSource    String?
+  /// Stable id of an automatic import (e.g. a captured payment notification). Unique per
+  /// household, so retrying the same import never creates a second transaction. Null for
+  /// transactions entered by hand.
+  importId        String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -223,6 +227,7 @@ model Transaction {
   subCategory   SubCategory?   @relation(fields: [subCategoryId], references: [id], onDelete: Restrict)
   paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
 
+  @@unique([householdId, importId])
   @@index([householdId, transactionDate])
   @@index([householdId, categoryId])
 }

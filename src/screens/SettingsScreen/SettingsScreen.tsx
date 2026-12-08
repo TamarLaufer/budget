@@ -35,6 +35,7 @@ import { format } from "../../strings/format";
 import { strings } from "../../strings/he";
 import { colors } from "../../theme";
 import { BiometricUnlockSection } from "./BiometricUnlockSection";
+import { WalletImportSection } from "./WalletImportSection";
 
 /** Runs an async action and exposes busy/error state for the button that triggered it. */
 function useAction() {
@@ -76,6 +77,7 @@ export default function SettingsScreen() {
       {canManage ? <InvitationsSection /> : null}
       <PaymentMethodsSection canManage={canManage} />
       {__DEV__ ? <Button label={strings.ANIMATION_PRACTICE} variant="link" onPress={() => router.push("/practice")} /> : null}
+      {isPaymentCaptureTestAvailable ? <WalletImportSection /> : null}
       {isPaymentCaptureTestAvailable ? (
         <Button label={strings.PAYMENT_CAPTURE_TEST} variant="link" onPress={() => router.push("/payment-capture-test")} />
       ) : null}

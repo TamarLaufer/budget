@@ -24,6 +24,45 @@ export interface CapturedTestEvent {
   capturedAt: number;
 }
 
+/**
+ * pending: awaiting the user's decision (also after a failed approval; see `error`)
+ * imported: approved and saved as an expense · rejected: the user chose not to import it.
+ */
+export type WalletEventStatus = "pending" | "imported" | "rejected";
+
+/** A captured Wallet payment candidate. It is not an expense until the user approves it. */
+export interface WalletEvent {
+  importId: string;
+  sourcePackage: string;
+  channelId: string;
+  title: string | null;
+  text: string | null;
+  bigText: string | null;
+  /** The notification's own timestamp (ms): when the payment happened. */
+  occurredAt: number;
+  capturedAt: number;
+  status: WalletEventStatus;
+  /** Failed approval attempts. */
+  attempts: number;
+  transactionId?: string | null;
+  error?: string | null;
+}
+
+export type WalletEventChanges = Partial<
+  Pick<WalletEvent, "status" | "transactionId" | "error" | "attempts">
+>;
+
+export interface WalletImportSettings {
+  /** The user opted in to importing real Wallet payments. */
+  enabled: boolean;
+  /** The default category offered when reviewing a payment. */
+  categoryId: string | null;
+  /** The household the default category belongs to; ignored in any other household. */
+  householdId: string | null;
+  /** How many verified Wallet notification sources this build accepts; 0 captures nothing. */
+  verifiedSourceCount: number;
+}
+
 type Events = { onChange: () => void };
 
 declare class PaymentCaptureTestModule extends NativeModule<Events> {
@@ -34,6 +73,11 @@ declare class PaymentCaptureTestModule extends NativeModule<Events> {
   openListenerSettings(): void;
   openNotificationSettings(): void;
   requestRebind(): void;
+  getWalletImportSettings(): WalletImportSettings;
+  setWalletImportSettings(enabled: boolean, categoryId: string | null, householdId: string | null): void;
+  getWalletEvents(): WalletEvent[];
+  updateWalletEvent(importId: string, changes: WalletEventChanges): boolean;
+  cancelWalletReviewNotification(importId: string): void;
 }
 
 /** Linked into Android development builds only (plugins/withPaymentCaptureTest.js); null elsewhere. */
@@ -56,7 +100,17 @@ export const openListenerSettings = (): void => requireModule().openListenerSett
 export const openNotificationSettings = (): void => requireModule().openNotificationSettings();
 export const requestRebind = (): void => requireModule().requestRebind();
 
-/** Called when captured events or the listener's connection change. */
+export const getWalletImportSettings = (): WalletImportSettings => requireModule().getWalletImportSettings();
+export const setWalletImportSettings = (enabled: boolean, categoryId: string | null, householdId: string | null): void =>
+  requireModule().setWalletImportSettings(enabled, categoryId, householdId);
+export const getWalletEvents = (): WalletEvent[] => requireModule().getWalletEvents();
+export const updateWalletEvent = (importId: string, changes: WalletEventChanges): boolean =>
+  requireModule().updateWalletEvent(importId, changes);
+/** Removes a payment's "awaiting approval" notification, if it is still shown. */
+export const cancelWalletReviewNotification = (importId: string): void =>
+  requireModule().cancelWalletReviewNotification(importId);
+
+/** Called when captured events (synthetic or Wallet), settings or the listener's connection change. */
 export function addChangeListener(listener: () => void): { remove: () => void } {
   return requireModule().addListener("onChange", listener);
 }

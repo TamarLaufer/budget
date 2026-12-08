@@ -123,6 +123,81 @@ describe("transaction validation", () => {
   });
 });
 
+describe("transaction import idempotency", () => {
+  const IMPORT_ID = "wallet:AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+
+  it("creates one expense per import id, however often it is submitted", async () => {
+    const { owner, food } = await setup();
+    const first = await create(owner, expense(food.id, { importId: IMPORT_ID }));
+    expect(first.status).toBe(201);
+    const again = await create(owner, expense(food.id, { importId: IMPORT_ID }));
+    expect(again.status).toBe(200);
+    expect((again.body as TransactionDto).id).toBe((first.body as TransactionDto).id);
+    expect(await getPrisma().transaction.count()).toBe(1);
+  });
+
+  it("returns the existing expense even after its category was deactivated", async () => {
+    const { owner, food } = await setup();
+    const first = (await create(owner, expense(food.id, { importId: IMPORT_ID }))).body as TransactionDto;
+    await ctx.as(owner).patch(`/api/categories/${food.id}`).send({ isActive: false });
+    const again = await create(owner, expense(food.id, { importId: IMPORT_ID }));
+    expect(again.status).toBe(200);
+    expect((again.body as TransactionDto).id).toBe(first.id);
+  });
+
+  it("keeps distinct purchases with the same amount and description", async () => {
+    const { owner, food } = await setup();
+    const a = await create(owner, expense(food.id, { description: "Cafe", importId: `${IMPORT_ID}A` }));
+    const b = await create(owner, expense(food.id, { description: "Cafe", importId: `${IMPORT_ID}B` }));
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(await getPrisma().transaction.count()).toBe(2);
+  });
+
+  it("refuses an import id reused for a different amount", async () => {
+    const { owner, food } = await setup();
+    await create(owner, expense(food.id, { importId: IMPORT_ID }));
+    const res = await create(owner, expense(food.id, { importId: IMPORT_ID, amountAgorot: 100 }));
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ error: { code: "IMPORT_ID_CONFLICT" } });
+    expect(await getPrisma().transaction.count()).toBe(1);
+  });
+
+  it("stores one expense when the same import is submitted concurrently", async () => {
+    const { owner, food } = await setup();
+    const results = await Promise.all([1, 2, 3].map(() => create(owner, expense(food.id, { importId: IMPORT_ID }))));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 200, 201]);
+    expect(new Set(results.map((r) => (r.body as TransactionDto).id)).size).toBe(1);
+    expect(await getPrisma().transaction.count()).toBe(1);
+  });
+
+  it("scopes import ids to the household", async () => {
+    const { owner, food } = await setup();
+    const other = ctx.user("other");
+    await createHousehold(ctx, other, "Other");
+    const otherFood = await createCategory(ctx, other, "Food");
+    expect((await create(owner, expense(food.id, { importId: IMPORT_ID }))).status).toBe(201);
+    expect((await create(other, expense(otherFood.id, { importId: IMPORT_ID }))).status).toBe(201);
+    expect(await getPrisma().transaction.count()).toBe(2);
+  });
+
+  it.each([
+    ["a malformed import id", { importId: "no prefix" }],
+    ["an import id that is too short", { importId: "wallet:short" }],
+  ])("rejects %s", async (_label, override) => {
+    const { owner, food } = await setup();
+    const res = await create(owner, expense(food.id, override));
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
+  });
+
+  it("does not let an update set or change the import id", async () => {
+    const { owner, food } = await setup();
+    const tx = (await create(owner, expense(food.id))).body as TransactionDto;
+    const res = await ctx.as(owner).patch(`/api/transactions/${tx.id}`).send({ importId: IMPORT_ID });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("transaction listing and filters", () => {
   async function seed() {
     const base = await setup();
