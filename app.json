@@ -14,7 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E8F8F1",
-        "foregroundImage": "./assets/android-icon-foreground.png",
+        "foregroundImage": "./assets/spendo-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -39,6 +39,15 @@
         {
           "supportsRTL": true,
           "forcesRTL": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#E8F8F1",
+          "imageWidth": 160,
+          "resizeMode": "contain"
         }
       ],
       "expo-local-authentication",
