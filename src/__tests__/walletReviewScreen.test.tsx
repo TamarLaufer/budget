@@ -4,6 +4,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Provider } from "react-redux";
 
 import type { WalletEvent, WalletEventChanges } from "../../modules/payment-capture-test";
+import { router } from "expo-router";
+
 import { api } from "../api/endpoints";
 import WalletReviewScreen from "../screens/WalletImportsScreen/WalletReviewScreen";
 import { createStore } from "../store";
@@ -40,8 +42,8 @@ jest.mock("expo-router", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
   return {
     useFocusEffect: (run: () => void | (() => void)) => useEffect(run, [run]),
-    useNavigation: () => ({ isFocused: () => true }),
-    router: { push: jest.fn(), back: jest.fn() },
+    useNavigation: () => ({ isFocused: () => true, getState: () => ({ routes: [{ name: "wallet-review/[importId]" }] }) }),
+    router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   };
 });
 
@@ -112,7 +114,9 @@ describe("WalletReviewScreen", () => {
     expect(createApi).toHaveBeenCalledTimes(1);
     expect(createApi).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "fun", amountAgorot: 4290, importId: ID }));
     expect(store.getState().transactions.ids).toEqual(["t1"]);
-    expect(await screen.findByText(strings.WALLET_APPROVED)).toBeTruthy();
+    // Leaves the review: it is replaced by the pending list (no list underneath here).
+    expect(router.replace).toHaveBeenCalledWith("/wallet-imports");
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 
   it("rejects only after confirmation, without creating an expense", async () => {
@@ -126,7 +130,7 @@ describe("WalletReviewScreen", () => {
 
     expect(mockNative.events[0]!.status).toBe("rejected");
     expect(createApi).not.toHaveBeenCalled();
-    expect(await screen.findByText(strings.WALLET_REJECTED)).toBeTruthy();
+    expect(router.replace).toHaveBeenCalledWith("/wallet-imports");
     alert.mockRestore();
   });
 
@@ -136,5 +140,18 @@ describe("WalletReviewScreen", () => {
     expect(screen.queryByTestId("wallet-approve")).toBeNull();
     expect(screen.getByTestId("wallet-review-raw")).toBeTruthy();
     expect(screen.getByTestId("wallet-reject")).toBeTruthy();
+  });
+
+  it("stays on the review, still pending, when approval fails", async () => {
+    mockNative.settings.categoryId = "food";
+    await renderReview();
+    createApi.mockRejectedValueOnce(new Error("Network request failed"));
+
+    await fireEvent.press(approveButton());
+
+    expect(mockNative.events[0]!.status).toBe("pending");
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.back).not.toHaveBeenCalled();
+    expect(screen.getByTestId("wallet-approve")).toBeTruthy();
   });
 });

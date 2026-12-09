@@ -5,9 +5,11 @@ import { styled } from "styled-components/native";
 import {
   clearEvents,
   generateTestPayment,
+  getWalletEvents,
   isPaymentCaptureTestAvailable,
   openListenerSettings,
   openNotificationSettings,
+  postTestImportPayment,
   requestRebind,
   type CapturedTestEvent,
 } from "../../../modules/payment-capture-test";
@@ -22,6 +24,18 @@ import { strings } from "../../strings/he";
 import { colors, fontSize, radius, spacing } from "../../theme";
 
 const DELAY_SECONDS = 10;
+
+/**
+ * TEST payments for the review flow. Amounts are expense-data fixtures; merchants are anonymized.
+ * They are not Cal, max or Wallet notification formats.
+ */
+export const TEST_IMPORT_FIXTURES = [
+  { testId: "fixture-1", merchant: "TEST מרכול א", amountAgorot: 3490 },
+  { testId: "fixture-2", merchant: "TEST בית קפה ב", amountAgorot: 7380 },
+  { testId: "fixture-3", merchant: "TEST תחנת דלק ג", amountAgorot: 6300 },
+  { testId: "fixture-4", merchant: "TEST בית קפה ד", amountAgorot: 7380 },
+  { testId: "fixture-5", merchant: "TEST מרכול ה", amountAgorot: 3490 },
+] as const;
 
 const StatusPill = styled.Text<{ $ok: boolean }>`
   font-size: ${fontSize.caption}px;
@@ -76,6 +90,7 @@ export default function PaymentCaptureTestScreen() {
 function PaymentCaptureTest() {
   const { status, events, refresh } = usePaymentCaptureTest();
   const [notice, setNotice] = useState<string | null>(null);
+  const [testImportNotice, setTestImportNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const attempt = (action: () => void | Promise<void>) => async () => {
@@ -179,6 +194,38 @@ function PaymentCaptureTest() {
         {!status.listenerAccessGranted ? <InfoBanner message={strings.PAYMENT_CAPTURE_NOT_CAPTURING} /> : null}
         <InfoBanner message={notice} />
         <ErrorBanner message={error} />
+      </Card>
+
+      <Card>
+        <SectionTitle>{strings.TEST_IMPORT_TITLE}</SectionTitle>
+        <MutedText>{strings.TEST_IMPORT_HINT}</MutedText>
+        {TEST_IMPORT_FIXTURES.map((fixture) => (
+          <Button
+            key={fixture.testId}
+            label={format(strings.TEST_IMPORT_POST, { merchant: fixture.merchant, amount: formatAgorot(fixture.amountAgorot) })}
+            variant="secondary"
+            compact
+            disabled={!canDisplay}
+            onPress={attempt(() => {
+              // A payment already stored is a repeat delivery: say so, since no approval
+              // notification follows. A new one is stored by the listener just after this.
+              const importId = postTestImportPayment(fixture.testId, fixture.merchant, fixture.amountAgorot);
+              const known = getWalletEvents().find((e) => e.importId === importId);
+              setTestImportNotice(
+                !known
+                  ? format(strings.TEST_IMPORT_POSTED, { id: fixture.testId })
+                  : known.status === "pending"
+                    ? format(strings.TEST_IMPORT_ALREADY_PENDING, { id: fixture.testId })
+                    : format(strings.TEST_IMPORT_ALREADY_HANDLED, {
+                        id: fixture.testId,
+                        state: strings.WALLET_STATE[known.status] ?? known.status,
+                      }),
+              );
+            })}
+            testID={`test-import-${fixture.testId}`}
+          />
+        ))}
+        <InfoBanner message={testImportNotice} />
       </Card>
 
       <Card>

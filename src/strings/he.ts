@@ -311,7 +311,18 @@ export const strings = {
   WALLET_IMPORTS_PENDING: "ממתינים לאישור",
   WALLET_IMPORTS_DECIDED: "טופלו",
   WALLET_REVIEW_TITLE: "אישור תשלום",
-  WALLET_REVIEW_INTRO: "התשלום הזה זוהה בהתראה של Google Wallet. הוא לא נרשם כהוצאה ולא נכלל בסיכומים עד שתאשרו אותו.",
+  WALLET_REVIEW_INTRO: "התשלום הזה זוהה בהתראת תשלום. הוא לא נרשם כהוצאה ולא נכלל בסיכומים עד שתאשרו אותו.",
+  WALLET_REVIEW_TEST: "TEST – תשלום מדומה מגרסת הפיתוח, לא מכרטיס אמיתי.",
+  TEST_IMPORT_TITLE: "TEST – בדיקת תהליך אישור תשלומים",
+  TEST_IMPORT_HINT:
+    "שולח התראה אמיתית מדומה שעוברת דרך קליטת ההתראות לתשלום ממתין לאישור, בדיוק כמו תשלום אמיתי. שליחה חוזרת של אותו תשלום היא אותו תשלום ולא תשלום חדש.",
+  TEST_IMPORT_POST: "שליחת {merchant} · {amount}",
+  TEST_IMPORT_POSTED:
+    "נשלחה התראת TEST ({id}). עכשיו תופיע התראה נפרדת \"תשלום חדש ממתין לאישור\" – עליה לוחצים. התראת ה-TEST עצמה מדמה את התראת חברת האשראי ולא פותחת את Spendo.",
+  TEST_IMPORT_ALREADY_HANDLED:
+    "התשלום {id} כבר טופל ({state}), ולכן לא תופיע התראת אישור חדשה. התראת ה-TEST שנשלחה עכשיו לא פותחת את Spendo.",
+  TEST_IMPORT_ALREADY_PENDING:
+    "התשלום {id} כבר ממתין לאישור, ולכן לא תופיע התראה נוספת. אפשר לפתוח אותו מהגדרות ← \"תשלומים לאישור\".",
   WALLET_REVIEW_NOT_FOUND: "התשלום הזה כבר לא שמור במכשיר.",
   WALLET_MERCHANT: "בית עסק",
   WALLET_AMOUNT: "סכום",

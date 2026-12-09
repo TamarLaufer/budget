@@ -78,6 +78,7 @@ declare class PaymentCaptureTestModule extends NativeModule<Events> {
   getWalletEvents(): WalletEvent[];
   updateWalletEvent(importId: string, changes: WalletEventChanges): boolean;
   cancelWalletReviewNotification(importId: string): void;
+  postTestImportPayment(testId: string, merchant: string, amountAgorot: number): string;
 }
 
 /** Linked into Android development builds only (plugins/withPaymentCaptureTest.js); null elsewhere. */
@@ -106,6 +107,12 @@ export const setWalletImportSettings = (enabled: boolean, categoryId: string | n
 export const getWalletEvents = (): WalletEvent[] => requireModule().getWalletEvents();
 export const updateWalletEvent = (importId: string, changes: WalletEventChanges): boolean =>
   requireModule().updateWalletEvent(importId, changes);
+/**
+ * Posts a real TEST payment notification that the listener turns into a pending payment (same
+ * review flow as real imports). The same test id again is a repeated delivery. Returns its import id.
+ */
+export const postTestImportPayment = (testId: string, merchant: string, amountAgorot: number): string =>
+  requireModule().postTestImportPayment(testId, merchant, amountAgorot);
 /** Removes a payment's "awaiting approval" notification, if it is still shown. */
 export const cancelWalletReviewNotification = (importId: string): void =>
   requireModule().cancelWalletReviewNotification(importId);

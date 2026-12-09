@@ -18,6 +18,7 @@ const mockNative = {
     maxEvents: 20,
   },
   events: [] as captureModule.CapturedTestEvent[],
+  walletEvents: [] as Partial<captureModule.WalletEvent>[],
   changeListeners: [] as (() => void)[],
 };
 
@@ -32,6 +33,8 @@ jest.mock("../../modules/payment-capture-test", () => ({
   openListenerSettings: jest.fn(),
   openNotificationSettings: jest.fn(),
   requestRebind: jest.fn(),
+  postTestImportPayment: jest.fn(() => "test:import-id"),
+  getWalletEvents: jest.fn(() => mockNative.walletEvents),
   addChangeListener: jest.fn((listener: () => void) => {
     mockNative.changeListeners.push(listener);
     return { remove: () => (mockNative.changeListeners = mockNative.changeListeners.filter((l) => l !== listener)) };
@@ -189,5 +192,41 @@ describe("PaymentCaptureTestScreen", () => {
     expect(native.clearEvents).toHaveBeenCalledTimes(1);
     expect(screen.queryAllByTestId("payment-capture-event")).toHaveLength(0);
     expect(screen.getByText(strings.PAYMENT_CAPTURE_NO_EVENTS)).toBeTruthy();
+  });
+
+  it("posts each TEST fixture as a real notification for the review flow, and nothing else", async () => {
+    Object.assign(mockNative.status, { listenerAccessGranted: true, listenerConnected: true, notificationsEnabled: true });
+    await renderScreen();
+
+    await fireEvent.press(screen.getByTestId("test-import-fixture-1"));
+    await fireEvent.press(screen.getByTestId("test-import-fixture-1")); // a replay: same test id
+    await fireEvent.press(screen.getByTestId("test-import-fixture-3"));
+
+    expect(native.postTestImportPayment.mock.calls).toEqual([
+      ["fixture-1", "TEST מרכול א", 3490],
+      ["fixture-1", "TEST מרכול א", 3490],
+      ["fixture-3", "TEST תחנת דלק ג", 6300],
+    ]);
+    expect(native.generateTestPayment).not.toHaveBeenCalled();
+  });
+
+  it("says which notification to tap after posting a new TEST payment", async () => {
+    Object.assign(mockNative.status, { listenerAccessGranted: true, listenerConnected: true, notificationsEnabled: true });
+    mockNative.walletEvents = [];
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId("test-import-fixture-5"));
+    expect(screen.getByText(/תשלום חדש ממתין לאישור/)).toBeTruthy();
+  });
+
+  it("says no approval notification follows when the TEST payment was already handled or is pending", async () => {
+    Object.assign(mockNative.status, { listenerAccessGranted: true, listenerConnected: true, notificationsEnabled: true });
+    mockNative.walletEvents = [{ importId: "test:import-id", status: "imported" }];
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId("test-import-fixture-1"));
+    expect(screen.getByText(/כבר טופל \(נרשם כהוצאה\)/)).toBeTruthy();
+
+    mockNative.walletEvents = [{ importId: "test:import-id", status: "pending" }];
+    await fireEvent.press(screen.getByTestId("test-import-fixture-1"));
+    expect(screen.getByText(/כבר ממתין לאישור/)).toBeTruthy();
   });
 });

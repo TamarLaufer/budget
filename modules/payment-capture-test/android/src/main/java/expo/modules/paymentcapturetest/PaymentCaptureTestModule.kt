@@ -95,6 +95,46 @@ class PaymentCaptureTestModule : Module() {
       eventId
     }
 
+    /**
+     * Posts a real TEST payment notification that the listener turns into a pending payment, to
+     * exercise the review flow. Posting the same [testId] again is a repeated delivery.
+     */
+    Function("postTestImportPayment") { testId: String, merchant: String, amountAgorot: Int ->
+      if (!SyntheticPayment.isSyntheticSourceAllowed(context)) {
+        throw CodedException("ERR_NOT_DEVELOPMENT_BUILD", "Synthetic payments are only available in development builds", null)
+      }
+      ensureChannel()
+      if (!notificationManager.areNotificationsEnabled()) {
+        throw CodedException("ERR_NOTIFICATIONS_DISABLED", "Notifications are disabled for this app", null)
+      }
+      if (!isTestChannelEnabled()) {
+        throw CodedException("ERR_CHANNEL_DISABLED", "The test notification channel is turned off", null)
+      }
+      val extras = Bundle().apply {
+        putBoolean(SyntheticPayment.EXTRA_MARKER, true)
+        putInt(SyntheticPayment.EXTRA_VERSION, SyntheticPayment.VERSION)
+        putString(SyntheticPayment.EXTRA_TEST_ID, testId)
+      }
+      @Suppress("DEPRECATION")
+      val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Notification.Builder(context, SyntheticPayment.CHANNEL_ID)
+      } else {
+        Notification.Builder(context)
+      }
+      val amount = "₪%d.%02d".format(amountAgorot / 100, amountAgorot % 100)
+      val notification = builder
+        .setSmallIcon(smallIcon())
+        .setContentTitle(merchant)
+        .setContentText("תשלום מדומה (TEST) $amount")
+        .setShowWhen(true)
+        .setAutoCancel(true)
+        .addExtras(extras)
+        .build()
+      // One tray slot per test id, so a replay replaces its earlier notification.
+      notificationManager.notify(SyntheticPayment.TEST_IMPORT_TAG, testId.hashCode(), notification)
+      SyntheticPayment.testImportId(testId)
+    }
+
     /** Opens Spendo Dev's entry in notification-listener access settings (the list on older Android). */
     Function("openListenerSettings") {
       val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)

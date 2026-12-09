@@ -35,6 +35,12 @@ class SyntheticPaymentListenerService : NotificationListenerService() {
   }
 
   private fun capture(sbn: StatusBarNotification) {
+    // TEST payments posted by this app for the review flow (development builds only).
+    val testImport = SyntheticPayment.testImportFromNotification(this, sbn)
+    if (testImport != null) {
+      addCandidate(testImport, "TEST payment")
+      return
+    }
     val synthetic = SyntheticPayment.fromNotification(this, sbn)
     if (synthetic != null) {
       val stored = SyntheticPaymentStore.add(this, synthetic)
@@ -43,11 +49,15 @@ class SyntheticPaymentListenerService : NotificationListenerService() {
     }
     // Real Wallet payments: only with the user's opt-in and from a verified source; see WalletCapture.
     val wallet = WalletCapture.fromNotification(this, sbn) ?: return
-    val stored = WalletImportStore.add(this, wallet)
+    addCandidate(wallet, "Wallet payment")
+  }
+
+  private fun addCandidate(candidate: WalletCapturedNotification, label: String) {
+    val stored = WalletImportStore.add(this, candidate)
     // A new candidate only: a redelivered, approved or rejected payment never prompts again.
-    if (stored) WalletReviewNotification.post(this, wallet)
+    if (stored) WalletReviewNotification.post(this, candidate)
     // The id is an opaque hash; the notification's content is never logged.
-    Log.i(TAG, if (stored) "Captured Wallet payment ${wallet.importId}" else "Duplicate Wallet payment ${wallet.importId} ignored")
+    Log.i(TAG, if (stored) "Captured $label ${candidate.importId}" else "Duplicate $label ${candidate.importId} ignored")
   }
 
   companion object {

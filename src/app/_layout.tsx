@@ -22,6 +22,14 @@ import { colors } from "../theme";
 
 configureForegroundNotifications();
 
+/**
+ * A screen opened from a link (e.g. a payment's notification, also on a cold start) gets the
+ * dashboard beneath it, so Back leads into the app rather than out of it. Guards still apply.
+ */
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
+
 export default function RootLayout() {
   return (
     <Provider store={store}>

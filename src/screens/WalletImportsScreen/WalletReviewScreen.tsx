@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { router, useNavigation } from "expo-router";
+import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 
 import { isPaymentCaptureTestAvailable, type WalletEvent } from "../../../modules/payment-capture-test";
@@ -9,6 +10,7 @@ import { ChipGroup } from "../../components/ui/ChipGroup/ChipGroup";
 import { EmptyState, ErrorBanner, InfoBanner } from "../../components/ui/Feedback";
 import { BodyText, Card, MutedText, ScrollScreen, SectionTitle, SpaceBetweenRow } from "../../components/ui/Layout";
 import { useScreenData } from "../../hooks/useScreenData";
+import { PENDING_PAYMENTS_PATH } from "../../paymentCapture/reviewLink";
 import { approveWalletCandidate, parseCandidate, rejectWalletCandidate } from "../../paymentCapture/walletImport";
 import { useWalletImportState } from "../../paymentCapture/useWalletImportState";
 import { useAppDispatch, useAppSelector } from "../../store";
@@ -18,6 +20,20 @@ import { strings } from "../../strings/he";
 import { formatPaymentTime, StatusPill } from "./walletFormat";
 
 const DATASETS: readonly Dataset[] = ["categories"];
+
+/**
+ * Leaves the review screen once its payment is decided: back to the pending-payments list when the
+ * user came from there, otherwise the review route is replaced by that list, so neither Back nor a
+ * reopened app returns to it. Works with no history too (a notification opened on a cold start).
+ */
+function useLeaveReview(): () => void {
+  const navigation = useNavigation();
+  return useCallback(() => {
+    const routes = navigation.getState()?.routes ?? [];
+    if (routes[routes.length - 2]?.name === "wallet-imports") router.back();
+    else router.replace(PENDING_PAYMENTS_PATH);
+  }, [navigation]);
+}
 
 /**
  * Approve or reject one captured Wallet payment. Opened from its "awaiting approval" notification
@@ -31,14 +47,23 @@ export default function WalletReviewScreen({ importId }: { importId: string }) {
 function WalletReview({ importId }: { importId: string }) {
   useScreenData(DATASETS);
   const { events, settings } = useWalletImportState();
+  const leave = useLeaveReview();
   const event = events.find((e) => e.importId === importId);
-  if (!event) return <EmptyState title={strings.WALLET_REVIEW_NOT_FOUND} />;
+  if (!event) {
+    return (
+      <ScrollScreen testID="wallet-review-missing">
+        <EmptyState title={strings.WALLET_REVIEW_NOT_FOUND} />
+        <Button label={strings.WALLET_IMPORT_VIEW} variant="secondary" onPress={leave} testID="wallet-review-to-list" />
+      </ScrollScreen>
+    );
+  }
   return (
     <Review
       key={event.importId}
       event={event}
       defaultCategoryId={settings?.categoryId ?? null}
       defaultHouseholdId={settings?.householdId ?? null}
+      onDone={leave}
     />
   );
 }
@@ -47,9 +72,11 @@ interface ReviewProps {
   event: WalletEvent;
   defaultCategoryId: string | null;
   defaultHouseholdId: string | null;
+  /** Called after a successful approval or rejection. */
+  onDone: () => void;
 }
 
-function Review({ event, defaultCategoryId, defaultHouseholdId }: ReviewProps) {
+function Review({ event, defaultCategoryId, defaultHouseholdId, onDone }: ReviewProps) {
   const dispatch = useAppDispatch();
   const categories = useAppSelector(selectActiveCategories);
   const householdId = useAppSelector((s) => s.auth.me?.membership?.household.id ?? null);
@@ -71,10 +98,12 @@ function Review({ event, defaultCategoryId, defaultHouseholdId }: ReviewProps) {
     try {
       await approveWalletCandidate(dispatch, event.importId, categoryId);
     } catch (e) {
+      // Still pending: stay here so the user can retry or reject.
       setError(messageFromUnknown(e));
-    } finally {
       setBusy(false);
+      return;
     }
+    onDone();
   };
 
   const reject = () =>
@@ -88,7 +117,9 @@ function Review({ event, defaultCategoryId, defaultHouseholdId }: ReviewProps) {
             rejectWalletCandidate(event.importId);
           } catch (e) {
             setError(messageFromUnknown(e));
+            return;
           }
+          onDone();
         },
       },
     ]);
@@ -96,6 +127,7 @@ function Review({ event, defaultCategoryId, defaultHouseholdId }: ReviewProps) {
   return (
     <ScrollScreen testID="wallet-review">
       <MutedText>{strings.WALLET_REVIEW_INTRO}</MutedText>
+      {event.importId.startsWith("test:") ? <InfoBanner message={strings.WALLET_REVIEW_TEST} /> : null}
       <Card>
         <SpaceBetweenRow>
           <SectionTitle>{strings.WALLET_REVIEW_TITLE}</SectionTitle>
@@ -143,7 +175,11 @@ function Review({ event, defaultCategoryId, defaultHouseholdId }: ReviewProps) {
           <ErrorBanner message={error} />
         </Card>
       ) : (
-        <InfoBanner message={event.status === "imported" ? strings.WALLET_APPROVED : strings.WALLET_REJECTED} />
+        // Already decided (e.g. opened from an old link): say so, and offer only the way out.
+        <Card>
+          <InfoBanner message={event.status === "imported" ? strings.WALLET_APPROVED : strings.WALLET_REJECTED} />
+          <Button label={strings.WALLET_IMPORT_VIEW} variant="secondary" onPress={onDone} testID="wallet-review-to-list" />
+        </Card>
       )}
     </ScrollScreen>
   );

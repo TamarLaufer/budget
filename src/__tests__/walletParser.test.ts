@@ -48,4 +48,16 @@ describe("parseWalletNotification", () => {
     expect(parse("₪42.90")).toMatchObject({ kind: "review", reason: "NO_MERCHANT", amountAgorot: 4290 });
     expect(parse(null)).toMatchObject({ kind: "review", reason: "NO_AMOUNT" });
   });
+
+  it("reads the development TEST fixtures exactly as Spendo Dev posts them", () => {
+    // Expense-data fixtures in Spendo's own TEST wording, not a Cal, max or Wallet format.
+    expect(parse("TEST מרכול א", "תשלום מדומה (TEST) ₪34.90")).toEqual({
+      kind: "payment",
+      amountAgorot: 3490,
+      currency: "ILS",
+      merchant: "TEST מרכול א",
+    });
+    expect(parse("TEST בית קפה ב", "תשלום מדומה (TEST) ₪73.80")).toMatchObject({ kind: "payment", amountAgorot: 7380 });
+    expect(parse("TEST תחנת דלק ג", "תשלום מדומה (TEST) ₪63.00")).toMatchObject({ kind: "payment", amountAgorot: 6300 });
+  });
 });
