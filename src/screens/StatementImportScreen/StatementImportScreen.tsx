@@ -401,6 +401,6 @@ function matchText(possible: PossibleMatch): string {
         date: isolate(display(possible.payment.date)),
       });
     case "sameInFile":
-      return strings.STATEMENT_MATCH_SAME_FILE;
+      return format(strings.STATEMENT_MATCH_SAME_FILE, { count: possible.count });
   }
 }

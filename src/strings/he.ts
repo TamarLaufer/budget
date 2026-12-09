@@ -375,7 +375,8 @@ export const strings = {
   STATEMENT_TX_DATE: "עסקה: {date}",
   STATEMENT_BILL_DATE: "חיוב: {date}",
   STATEMENT_BILL_PENDING: "בקליטה, טרם חויבה",
-  STATEMENT_ALREADY: "כבר יובאה ונרשמה כהוצאה.",
+  STATEMENT_ALREADY:
+    "כבר יובאה ונרשמה כהוצאה. הזיהוי לפי תאריך, בית עסק וסכום בלבד, כי בקובץ של כאל אין מספר אסמכתא. אם זו קנייה נפרדת וזהה שעוד לא נרשמה, הוסיפו אותה ידנית.",
   STATEMENT_UNSUPPORTED: {
     refund: "זיכוי או סכום שלילי: אינו הוצאה, ולא ניתן לייבא.",
     chargeDiffers: "סכום החיוב שונה מסכום העסקה (למשל תשלומים או מטבע חוץ). לא ניתן לייבא; אפשר להוסיף ידנית.",
@@ -385,7 +386,8 @@ export const strings = {
   STATEMENT_MATCH_EXPENSE: "ייתכן שכבר קיימת: הוצאה \"{description}\" מ-{date} באותו סכום.",
   STATEMENT_MATCH_NOTIFICATION: "ייתכן שכבר קיימת: תשלום שאושר מהתראה (\"{description}\", {date}) באותו סכום.",
   STATEMENT_MATCH_PENDING: "תשלום מהתראה באותו סכום ממתין לאישור (\"{description}\", {date}). אם זו אותה קנייה, אשרו רק אחד מהם.",
-  STATEMENT_MATCH_SAME_FILE: "בקובץ יש עסקה זהה נוספת (אותו תאריך, בית עסק וסכום). ודאו ששתיהן אמיתיות.",
+  STATEMENT_MATCH_SAME_FILE:
+    "בקובץ יש {count} עסקאות זהות (אותו תאריך, בית עסק וסכום) ואין מספר אסמכתא שמבדיל ביניהן. כל אחת תירשם כהוצאה נפרדת; ודאו שכולן אמיתיות.",
   STATEMENT_ROW_CATEGORY: "קטגוריה: {name}",
   STATEMENT_ROW_NO_CATEGORY: "לא נבחרה קטגוריה",
   STATEMENT_CHANGE_CATEGORY: "שינוי קטגוריה",

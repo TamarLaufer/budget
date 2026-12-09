@@ -19,7 +19,8 @@ export interface PendingNotificationPayment {
 export type PossibleMatch =
   | { kind: "expense"; fromNotification: boolean; transaction: TransactionDto }
   | { kind: "pendingNotification"; payment: PendingNotificationPayment }
-  | { kind: "sameInFile" };
+  /** This row and `count - 1` others in the file are identical and have no reference to tell them apart. */
+  | { kind: "sameInFile"; count: number };
 
 export interface RowMatch {
   /** The expense this exact record already created, if any. */
@@ -51,7 +52,7 @@ export function matchRow(row: CalRow, expenses: TransactionDto[], pending: Pendi
       })),
     ...pending.filter((p) => near(p.amountAgorot, p.date)).map((payment): PossibleMatch => ({ kind: "pendingNotification", payment })),
   ];
-  if (row.sameInFile > 0) possible.push({ kind: "sameInFile" });
+  if (row.identicalInFile > 1) possible.push({ kind: "sameInFile", count: row.identicalInFile });
   return { imported: null, possible };
 }
 

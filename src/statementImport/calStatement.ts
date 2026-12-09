@@ -57,6 +57,12 @@ export interface CalRow {
   importId: string;
   /** Earlier rows in this file with the same date, merchant and amount. */
   sameInFile: number;
+  /**
+   * Rows in this file (this one included) with the same date, merchant and amount. Cal's export
+   * has no reference number or time, so when this is above 1 nothing in the file tells the
+   * purchases apart: each gets its own import id by its order, and all are flagged for review.
+   */
+  identicalInFile: number;
 }
 
 export interface CalStatement {
@@ -111,6 +117,11 @@ function dateFromDdMmYyyy(text: string): string {
  * identical purchases came before it in the same file. Neither the billing date nor the row's
  * status are part of it, so a purchase imported while it was processing is recognized when it
  * later appears charged.
+ *
+ * Limit: the export has no transaction reference, so two genuinely different purchases with the
+ * same card, date, merchant and amount are told apart only by their order within one file. If
+ * they appear in different exports, the later one gets the earlier one's id. That is why a row
+ * matched by id is shown as "already imported" with that caveat, never silently dropped.
  */
 export function calImportId(cardLast4: string, transactionDate: string, merchant: string, amountAgorot: number, sameInFile: number) {
   return `cal-statement:${sha256Base64url(`cal-statement|v1|${cardLast4}|${transactionDate}|${norm(merchant)}|${amountAgorot}|${sameInFile}`)}`;
@@ -167,6 +178,7 @@ export function parseCalStatement(rows: SheetRows): CalStatement {
     const sameInFile = seen.get(key) ?? 0;
     seen.set(key, sameInFile + 1);
     result.push({
+      identicalInFile: 0,
       row: r,
       transactionDate,
       billingDate: chargeAgorot === null ? null : billingDate,
@@ -182,6 +194,8 @@ export function parseCalStatement(rows: SheetRows): CalStatement {
       sameInFile,
     });
   }
+
+  for (const row of result) row.identicalInFile = seen.get(`${row.transactionDate}|${norm(row.merchant)}|${row.amountAgorot}`)!;
 
   // The statement's own totals must equal its rows; otherwise the file was not understood.
   const chargedTotalAgorot = agorotFromText(billing[2]!)!;

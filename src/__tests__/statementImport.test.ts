@@ -1,8 +1,11 @@
 import { api } from "../api/endpoints";
-import type { CalRow } from "../statementImport/calStatement";
+import { parseCalStatement, type CalRow } from "../statementImport/calStatement";
 import { importStatementRows } from "../statementImport/statementImport";
 import { matchRow, monthsToCheck } from "../statementImport/statementMatching";
+import { readFirstSheet } from "../statementImport/xlsxSheet";
 import { createStore } from "../store";
+import { strings } from "../strings/he";
+import { buildCalWorkbook, serial, type CalTestRow } from "../test-utils/calWorkbook";
 import { makeTransaction } from "../test-utils/fixtures";
 
 jest.mock("../api/endpoints", () => ({ api: { transactions: { create: jest.fn() } } }));
@@ -23,6 +26,7 @@ function row(overrides: Partial<CalRow> = {}): CalRow {
     reason: null,
     importId: "cal-statement:AAAAAAAAAAAAAAAAAAAAAAAA",
     sameInFile: 0,
+    identicalInFile: 1,
     ...overrides,
   };
 }
@@ -52,8 +56,10 @@ describe("matching statement rows with existing records", () => {
     ]);
   });
 
-  it("flags a second identical purchase in the same file", () => {
-    expect(matchRow(row({ sameInFile: 1 }), [], []).possible).toEqual([{ kind: "sameInFile" }]);
+  it("flags every member of a group of identical purchases in the same file", () => {
+    expect(matchRow(row({ sameInFile: 0, identicalInFile: 2 }), [], []).possible).toEqual([{ kind: "sameInFile", count: 2 }]);
+    expect(matchRow(row({ sameInFile: 1, identicalInFile: 2 }), [], []).possible).toEqual([{ kind: "sameInFile", count: 2 }]);
+    expect(matchRow(row(), [], []).possible).toEqual([]);
   });
 
   it("checks the months around each row's date", () => {
@@ -118,5 +124,64 @@ describe("importing chosen statement rows", () => {
     const [a, b] = await Promise.all([importStatementRows(store.dispatch, choice), importStatementRows(store.dispatch, choice)]);
     expect(a).toBe(b);
     expect(createApi).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Regression: two genuinely different purchases with the same card, date, merchant and amount
+ * (e.g. two coffees). Cal's export has no reference number or time to tell them apart.
+ */
+describe("two identical purchases on the same card, date, merchant and amount", () => {
+  const coffee: CalTestRow = { serial: serial("2026-11-03"), merchant: "TEST קפה", amount: "14", charge: "14" };
+  const other: CalTestRow = { serial: serial("2026-11-04"), merchant: "TEST מרכול", amount: "50", charge: "50" };
+  const statement = (rows: CalTestRow[], billing = "10/12/2026") =>
+    parseCalStatement(readFirstSheet(buildCalWorkbook({ cardLast4: "1234", billing, rows })).rows);
+  const created = () => createApi.mock.calls.map(([body]) => makeTransaction({ id: body.importId, ...body }));
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    createApi.mockImplementation(async (body) => makeTransaction({ id: body.importId, ...body }));
+  });
+
+  it("keeps both as separate, importable records, each flagged for review", () => {
+    const [first, second] = statement([coffee, coffee, other]).rows;
+    expect(first!.importId).not.toBe(second!.importId);
+    for (const r of [first!, second!]) {
+      expect(r.status).toBe("charged");
+      expect(matchRow(r, [], [])).toEqual({ imported: null, possible: [{ kind: "sameInFile", count: 2 }] });
+    }
+  });
+
+  it("creates two expenses when both are chosen, and re-importing the file creates nothing more", async () => {
+    const rows = statement([coffee, coffee, other]).rows.slice(0, 2);
+    const store = createStore();
+    await importStatementRows(store.dispatch, rows.map((r) => ({ row: r, categoryId: "food" })));
+    expect(createApi).toHaveBeenCalledTimes(2);
+    expect(store.getState().transactions.ids).toHaveLength(2);
+
+    // The same file again: both are recognized by their ids, so neither can be chosen again.
+    const again = statement([coffee, coffee, other]).rows;
+    expect(again.slice(0, 2).map((r) => matchRow(r, created(), []).imported?.id)).toEqual(rows.map((r) => r.importId));
+    expect(matchRow(again[2]!, created(), []).imported).toBeNull();
+  });
+
+  it("does not hide the second one after only the first was imported", async () => {
+    const [first, second] = statement([coffee, coffee]).rows;
+    await importStatementRows(createStore().dispatch, [{ row: first!, categoryId: "food" }]);
+    const match = matchRow(second!, created(), []);
+    expect(match.imported).toBeNull();
+    expect(match.possible.map((p) => p.kind)).toEqual(["expense", "sameInFile"]);
+  });
+
+  it("cannot tell them apart across exports, so an id match is shown with that caveat rather than trusted silently", async () => {
+    // First export: one coffee, imported. A later export holds a second, identical coffee only.
+    const [earlier] = statement([coffee]).rows;
+    await importStatementRows(createStore().dispatch, [{ row: earlier!, categoryId: "food" }]);
+    const [later] = statement([coffee], "10/01/2027").rows;
+    expect(later!.importId).toBe(earlier!.importId);
+    expect(matchRow(later!, created(), []).imported).not.toBeNull();
+    // The preview says the match is by date, merchant and amount only, and how to add a separate one.
+    expect(strings.STATEMENT_ALREADY).toContain("אסמכתא");
+    expect(strings.STATEMENT_ALREADY).toContain("ידנית");
   });
 });

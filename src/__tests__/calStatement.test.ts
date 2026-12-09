@@ -74,6 +74,7 @@ describe("Cal statement export", () => {
       ],
     }).rows;
     expect(rows.map((r) => r.sameInFile)).toEqual([0, 1, 0]);
+    expect(rows.map((r) => r.identicalInFile)).toEqual([2, 2, 1]);
     expect(new Set(rows.map((r) => r.importId)).size).toBe(3);
   });
 
