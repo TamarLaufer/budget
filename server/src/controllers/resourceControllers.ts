@@ -93,10 +93,11 @@ export const paymentMethods = {
   }) satisfies RequestHandler,
 };
 
-export const budgets = {
+/** `now` decides which month is the current one (and so may be started from the previous). */
+export const createBudgetsController = (now: () => Date) => ({
   list: (async (req, res) => {
     const query = budgetListQuerySchema.parse(req.query);
-    res.json(await budgetService.listForMonth(getHousehold(req), query.year, query.month));
+    res.json(await budgetService.listForMonth(getHousehold(req), query.year, query.month, now()));
   }) satisfies RequestHandler,
 
   upsert: (async (req, res) => {
@@ -115,7 +116,7 @@ export const budgets = {
     await budgetService.remove(getHousehold(req), id);
     res.status(204).end();
   }) satisfies RequestHandler,
-};
+});
 
 /**
  * Budget alerts run after the transaction is saved; they never throw and their wait is bounded,

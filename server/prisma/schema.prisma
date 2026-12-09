@@ -101,6 +101,7 @@ model Household {
   transactions   Transaction[]
   paymentMethods PaymentMethod[]
   budgetAlerts   BudgetAlert[]
+  budgetRollovers BudgetRollover[]
 }
 
 model HouseholdMember {
@@ -184,6 +185,22 @@ model MonthlyBudget {
 
   @@unique([householdId, categoryId, year, month])
   @@index([householdId, year, month])
+}
+
+/// Marks a household's month whose starting budgets were settled: either copied from the previous
+/// month or already set up by hand. One row per month (the primary key), so the copy happens at
+/// most once even when several devices open the month at the same time, and a month whose budgets
+/// were all deleted on purpose is not filled again.
+model BudgetRollover {
+  householdId String   @db.Uuid
+  year        Int
+  /// 1-12
+  month       Int
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, year, month])
 }
 
 model PaymentMethod {
