@@ -16,6 +16,7 @@ export function makeTransaction(overrides: Partial<TransactionDto> = {}): Transa
     transactionDate: "2026-10-10",
     paymentMethodId: null,
     incomeSource: null,
+    importId: null,
     createdBy: { id: "user-a", email: "a@example.com", displayName: "A" },
     createdAt: "2026-10-10T09:00:00.000Z",
     updatedAt: "2026-10-10T09:00:00.000Z",

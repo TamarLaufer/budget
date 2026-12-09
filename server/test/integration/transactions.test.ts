@@ -136,6 +136,15 @@ describe("transaction import idempotency", () => {
     expect(await getPrisma().transaction.count()).toBe(1);
   });
 
+  it("returns the import id, so a client can tell which records were already imported", async () => {
+    const { owner, food } = await setup();
+    expect(((await create(owner, expense(food.id, { importId: IMPORT_ID }))).body as TransactionDto).importId).toBe(IMPORT_ID);
+    await create(owner, expense(food.id));
+    const listed = (await ctx.as(owner).get("/api/transactions")).body as TransactionDto[];
+    expect(listed.map((t) => t.importId)).toHaveLength(2);
+    expect(listed.map((t) => t.importId)).toEqual(expect.arrayContaining([IMPORT_ID, null]));
+  });
+
   it("returns the existing expense even after its category was deactivated", async () => {
     const { owner, food } = await setup();
     const first = (await create(owner, expense(food.id, { importId: IMPORT_ID }))).body as TransactionDto;

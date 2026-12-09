@@ -76,6 +76,7 @@ export default function SettingsScreen() {
       <MembersSection />
       {canManage ? <InvitationsSection /> : null}
       <PaymentMethodsSection canManage={canManage} />
+      <Button label={strings.STATEMENT_IMPORT} variant="link" onPress={() => router.push("/statement-import")} testID="statement-import-link" />
       {__DEV__ ? <Button label={strings.ANIMATION_PRACTICE} variant="link" onPress={() => router.push("/practice")} /> : null}
       {isPaymentCaptureTestAvailable ? <WalletImportSection /> : null}
       {isPaymentCaptureTestAvailable ? (

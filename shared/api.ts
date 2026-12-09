@@ -118,6 +118,8 @@ export interface TransactionDto {
   transactionDate: string;
   paymentMethodId: string | null;
   incomeSource: string | null;
+  /** Stable id of the import that created it (a notification or a statement row); null when entered by hand. */
+  importId: string | null;
   createdBy: UserDto;
   createdAt: string;
   updatedAt: string;

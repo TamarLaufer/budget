@@ -99,6 +99,7 @@ function AppStack({ phase }: { phase: AppPhase }) {
         <Stack.Screen name="category/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="budgets" options={{ headerShown: true }} />
         <Stack.Screen name="practice" options={{ headerShown: true }} />
+        <Stack.Screen name="statement-import" options={{ headerShown: true }} />
       </Stack.Protected>
       {/* Development builds only: the module is not linked into any other build. */}
       <Stack.Protected guard={phase === "ready" && isPaymentCaptureTestAvailable}>
