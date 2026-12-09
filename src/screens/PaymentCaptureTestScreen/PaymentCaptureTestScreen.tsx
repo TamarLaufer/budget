@@ -35,6 +35,7 @@ export const TEST_IMPORT_FIXTURES = [
   { testId: "fixture-3", merchant: "TEST תחנת דלק ג", amountAgorot: 6300 },
   { testId: "fixture-4", merchant: "TEST בית קפה ד", amountAgorot: 7380 },
   { testId: "fixture-5", merchant: "TEST מרכול ה", amountAgorot: 3490 },
+  { testId: "fixture-6", merchant: "TEST מאפייה ו", amountAgorot: 6300 },
 ] as const;
 
 const StatusPill = styled.Text<{ $ok: boolean }>`
