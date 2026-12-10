@@ -190,6 +190,8 @@ export const strings = {
   PAYMENT_METHODS: "אמצעי תשלום",
   NEW_PAYMENT_METHOD: "אמצעי תשלום חדש",
   ANIMATION_PRACTICE: "תרגול אנימציות (פיתוח)",
+  DEVELOPMENT_TOOLS: "כלי פיתוח",
+  DEVELOPMENT_TOOLS_HINT: "מוצג רק בגרסת הפיתוח: תשלומי TEST, בדיקת קליטת התראות ואבחון. לא קיים בגרסה הרגילה של Spendo.",
   BUDGET_ALERTS: "התראות תקציב",
   BUDGET_ALERTS_HINT: "קבלו התראה כשמשק הבית מנצל 80% ו-100% מתקציב של קטגוריה החודש.",
   BUDGET_ALERTS_PERMISSION_DENIED: "ההרשאה להתראות לא ניתנה. אפשר להפעיל אותה בהגדרות המכשיר, תחת Spendo › התראות.",

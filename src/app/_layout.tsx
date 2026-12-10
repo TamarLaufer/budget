@@ -98,8 +98,11 @@ function AppStack({ phase }: { phase: AppPhase }) {
         <Stack.Screen name="category/new" options={{ headerShown: true, presentation: "modal" }} />
         <Stack.Screen name="category/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="budgets" options={{ headerShown: true }} />
-        <Stack.Screen name="practice" options={{ headerShown: true }} />
         <Stack.Screen name="statement-import" options={{ headerShown: true }} />
+      </Stack.Protected>
+      {/* Development bundles only (__DEV__ is false in every release build). */}
+      <Stack.Protected guard={phase === "ready" && __DEV__}>
+        <Stack.Screen name="practice" options={{ headerShown: true }} />
       </Stack.Protected>
       {/* Development builds only: the module is not linked into any other build. */}
       <Stack.Protected guard={phase === "ready" && isPaymentCaptureTestAvailable}>
