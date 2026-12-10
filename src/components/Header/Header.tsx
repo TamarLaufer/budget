@@ -14,6 +14,7 @@ import {
 import { strings } from "../../strings/he";
 import { formatMonthYear } from "../../budget/calculations";
 import { colors } from "../../theme";
+import { Image } from "react-native";
 
 type Props = {
   month: Date;
@@ -21,6 +22,7 @@ type Props = {
   onNext?: () => void;
   title?: string;
   titleAction?: ReactNode;
+  showLogo?: boolean;
 };
 
 const Header = ({
@@ -29,6 +31,7 @@ const Header = ({
   onNext,
   title = strings.APP_NAME,
   titleAction,
+  showLogo=false,
 }: Props) => {
   return (
     <HeaderContainer>
@@ -36,7 +39,18 @@ const Header = ({
       <HeaderActionSlot />
 
       <TitleCenter>
-        <Title accessibilityRole="header">{title}</Title>
+        {showLogo ? (
+          <Image
+            source={require("../../../assets/spendo-logo.png")}
+            style={{ width: 100, height: 76 }}
+            resizeMode="contain"
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={strings.APP_NAME}
+          />
+        ) : (
+          <Title accessibilityRole="header">{title}</Title>
+        )}
       </TitleCenter>
 
       <HeaderActionSlot>{titleAction}</HeaderActionSlot>

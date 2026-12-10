@@ -2,12 +2,27 @@ import type { MonthlyBudgetDto } from "../../../shared/api.js";
 import * as budgetsRepository from "../repositories/budgetsRepository.js";
 import * as categoriesRepository from "../repositories/categoriesRepository.js";
 import type { HouseholdContext } from "../types/auth.js";
+import { currentPeriod } from "../utils/dates.js";
 import { badRequest, notFound } from "../utils/errors.js";
 import { toBudgetDto } from "../utils/serializers.js";
 
 const budgetNotFound = () => notFound("BUDGET_NOT_FOUND", "Budget was not found");
 
-export async function listForMonth(ctx: HouseholdContext, year: number, month: number): Promise<MonthlyBudgetDto[]> {
+/**
+ * The month's budgets. When the requested month is the current one in Israel and has not been
+ * set up yet, it is first started from the previous month's budgets (see
+ * budgetsRepository.initializeMonthFromPrevious): atomically and at most once per month.
+ */
+export async function listForMonth(
+  ctx: HouseholdContext,
+  year: number,
+  month: number,
+  now: Date = new Date(),
+): Promise<MonthlyBudgetDto[]> {
+  const current = currentPeriod(now);
+  if (current.year === year && current.month === month) {
+    await budgetsRepository.initializeMonthFromPrevious(ctx.householdId, year, month);
+  }
   return (await budgetsRepository.listForMonth(ctx.householdId, year, month)).map(toBudgetDto);
 }
 

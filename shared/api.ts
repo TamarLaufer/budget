@@ -118,6 +118,8 @@ export interface TransactionDto {
   transactionDate: string;
   paymentMethodId: string | null;
   incomeSource: string | null;
+  /** Stable id of the import that created it (a notification or a statement row); null when entered by hand. */
+  importId: string | null;
   createdBy: UserDto;
   createdAt: string;
   updatedAt: string;
@@ -194,9 +196,14 @@ export interface CreateTransactionRequest {
   paymentMethodId?: string | null;
   incomeSource?: string | null;
   subCategoryId?: string | null;
+  /**
+   * Stable id of an automatic import (create only). Sending the same id again returns the
+   * transaction already created for it (HTTP 200) instead of creating another.
+   */
+  importId?: string;
 }
 
-export type UpdateTransactionRequest = Partial<CreateTransactionRequest>;
+export type UpdateTransactionRequest = Partial<Omit<CreateTransactionRequest, "importId">>;
 
 export interface TransactionListQuery {
   year?: number;

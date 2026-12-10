@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Provider } from "react-redux";
 
+import { isPaymentCaptureTestAvailable } from "../../modules/payment-capture-test";
 import { errorMessage } from "../api/errorMessage";
 import { AppLockGate } from "../appLock/AppLockGate";
 import { isFirebaseConfigured } from "../auth/firebase";
@@ -20,6 +21,14 @@ import { strings } from "../strings/he";
 import { colors } from "../theme";
 
 configureForegroundNotifications();
+
+/**
+ * A screen opened from a link (e.g. a payment's notification, also on a cold start) gets the
+ * dashboard beneath it, so Back leads into the app rather than out of it. Guards still apply.
+ */
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
 
 export default function RootLayout() {
   return (
@@ -90,6 +99,13 @@ function AppStack({ phase }: { phase: AppPhase }) {
         <Stack.Screen name="category/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="budgets" options={{ headerShown: true }} />
         <Stack.Screen name="practice" options={{ headerShown: true }} />
+        <Stack.Screen name="statement-import" options={{ headerShown: true }} />
+      </Stack.Protected>
+      {/* Development builds only: the module is not linked into any other build. */}
+      <Stack.Protected guard={phase === "ready" && isPaymentCaptureTestAvailable}>
+        <Stack.Screen name="payment-capture-test" options={{ headerShown: true }} />
+        <Stack.Screen name="wallet-imports" options={{ headerShown: true }} />
+        <Stack.Screen name="wallet-review/[importId]" options={{ headerShown: true }} />
       </Stack.Protected>
     </Stack>
   );

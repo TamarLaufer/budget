@@ -101,6 +101,7 @@ model Household {
   transactions   Transaction[]
   paymentMethods PaymentMethod[]
   budgetAlerts   BudgetAlert[]
+  budgetRollovers BudgetRollover[]
 }
 
 model HouseholdMember {
@@ -186,6 +187,22 @@ model MonthlyBudget {
   @@index([householdId, year, month])
 }
 
+/// Marks a household's month whose starting budgets were settled: either copied from the previous
+/// month or already set up by hand. One row per month (the primary key), so the copy happens at
+/// most once even when several devices open the month at the same time, and a month whose budgets
+/// were all deleted on purpose is not filled again.
+model BudgetRollover {
+  householdId String   @db.Uuid
+  year        Int
+  /// 1-12
+  month       Int
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, year, month])
+}
+
 model PaymentMethod {
   id          String   @id @default(uuid()) @db.Uuid
   householdId String   @db.Uuid
@@ -214,6 +231,10 @@ model Transaction {
   transactionDate DateTime        @db.Date
   paymentMethodId String?         @db.Uuid
   incomeSource    String?
+  /// Stable id of an automatic import (e.g. a captured payment notification). Unique per
+  /// household, so retrying the same import never creates a second transaction. Null for
+  /// transactions entered by hand.
+  importId        String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -223,6 +244,7 @@ model Transaction {
   subCategory   SubCategory?   @relation(fields: [subCategoryId], references: [id], onDelete: Restrict)
   paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
 
+  @@unique([householdId, importId])
   @@index([householdId, transactionDate])
   @@index([householdId, categoryId])
 }

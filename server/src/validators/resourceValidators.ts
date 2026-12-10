@@ -73,7 +73,13 @@ const transactionFields = {
   incomeSource: optionalTextSchema,
 };
 
-export const createTransactionSchema = z.strictObject(transactionFields);
+/**
+ * Stable id of an automatic import, e.g. "wallet:<hash of the captured notification>". Only on
+ * create: a transaction's import id never changes.
+ */
+export const importIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,19}:[A-Za-z0-9_-]{16,100}$/, "Invalid import id");
+
+export const createTransactionSchema = z.strictObject({ ...transactionFields, importId: importIdSchema.optional() });
 
 export const updateTransactionSchema = z
   .strictObject({

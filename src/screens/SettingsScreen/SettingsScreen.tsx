@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Switch } from "react-native";
 
+import { isPaymentCaptureTestAvailable } from "../../../modules/payment-capture-test";
 import type { InvitableRole, MemberDto } from "../../../shared/api";
 import { errorMessage, messageFromUnknown } from "../../api/errorMessage";
 import { isBiometricPlatform } from "../../appLock/biometrics";
@@ -34,6 +35,7 @@ import { format } from "../../strings/format";
 import { strings } from "../../strings/he";
 import { colors } from "../../theme";
 import { BiometricUnlockSection } from "./BiometricUnlockSection";
+import { WalletImportSection } from "./WalletImportSection";
 
 /** Runs an async action and exposes busy/error state for the button that triggered it. */
 function useAction() {
@@ -74,7 +76,12 @@ export default function SettingsScreen() {
       <MembersSection />
       {canManage ? <InvitationsSection /> : null}
       <PaymentMethodsSection canManage={canManage} />
+      <Button label={strings.STATEMENT_IMPORT} variant="link" onPress={() => router.push("/statement-import")} testID="statement-import-link" />
       {__DEV__ ? <Button label={strings.ANIMATION_PRACTICE} variant="link" onPress={() => router.push("/practice")} /> : null}
+      {isPaymentCaptureTestAvailable ? <WalletImportSection /> : null}
+      {isPaymentCaptureTestAvailable ? (
+        <Button label={strings.PAYMENT_CAPTURE_TEST} variant="link" onPress={() => router.push("/payment-capture-test")} />
+      ) : null}
       <Button label={strings.SIGN_OUT} variant="danger" onPress={() => void signOut()} />
     </ScrollScreen>
   );

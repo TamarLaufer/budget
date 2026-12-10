@@ -55,7 +55,7 @@ export function createApp({ config, logger, tokenVerifier, pushSender, now }: Ap
     res.json({ status: "ok" });
   });
 
-  app.use("/api", apiRateLimit(config.rateLimit), createApiRouter(tokenVerifier, budgetAlerts));
+  app.use("/api", apiRateLimit(config.rateLimit), createApiRouter(tokenVerifier, budgetAlerts, now));
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

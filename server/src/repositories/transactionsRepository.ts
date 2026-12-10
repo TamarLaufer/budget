@@ -55,14 +55,19 @@ export interface TransactionData {
   incomeSource: string | null;
 }
 
+export function findByImportId(householdId: string, importId: string, db: Db = getPrisma()) {
+  return db.transaction.findUnique({ where: { householdId_importId: { householdId, importId } }, include: withCreator });
+}
+
 export function create(
   householdId: string,
   createdByUserId: string,
   data: TransactionData,
+  importId: string | null = null,
   db: Db = getPrisma(),
 ) {
   return db.transaction.create({
-    data: { ...data, householdId, createdByUserId },
+    data: { ...data, householdId, createdByUserId, importId },
     include: withCreator,
   });
 }

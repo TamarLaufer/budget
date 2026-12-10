@@ -4,7 +4,7 @@ import * as authController from "../controllers/authController.js";
 import * as householdController from "../controllers/householdController.js";
 import * as notificationController from "../controllers/notificationController.js";
 import {
-  budgets,
+  createBudgetsController,
   categories,
   createTransactionsController,
   paymentMethods,
@@ -21,13 +21,14 @@ import type { TokenVerifier } from "../types/auth.js";
  * Household resources additionally go through `requireHousehold`, which derives the household
  * from the user's membership; role checks come from `requireRole`.
  */
-export function createApiRouter(verifier: TokenVerifier, budgetAlerts: BudgetAlerts): Router {
+export function createApiRouter(verifier: TokenVerifier, budgetAlerts: BudgetAlerts, now: () => Date = () => new Date()): Router {
   const api = Router();
   api.use(authenticate(verifier));
 
   const manager = requireRole(...MANAGER_ROLES);
   const owner = requireRole("OWNER");
   const transactions = createTransactionsController(budgetAlerts);
+  const budgets = createBudgetsController(now);
 
   // ---- Current user ----
   api.get("/auth/me", authController.getMe);

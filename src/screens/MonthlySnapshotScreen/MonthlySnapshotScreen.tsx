@@ -101,6 +101,7 @@ const MonthlySnapshotScreen = () => {
       testID="monthly-snapshot"
     >
       <Header
+        showLogo
         month={periodToDate(period)}
         onPrevious={() => dispatch(periodShifted(-1))}
         onNext={() => dispatch(periodShifted(1))}

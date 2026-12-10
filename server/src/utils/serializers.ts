@@ -118,6 +118,7 @@ export const toTransactionDto = (t: Transaction & { createdBy: UserRow }): Trans
   transactionDate: dateToDateOnly(t.transactionDate),
   paymentMethodId: t.paymentMethodId,
   incomeSource: t.incomeSource,
+  importId: t.importId,
   createdBy: toUserDto(t.createdBy),
   createdAt: t.createdAt.toISOString(),
   updatedAt: t.updatedAt.toISOString(),

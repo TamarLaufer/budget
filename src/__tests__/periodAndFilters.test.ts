@@ -35,6 +35,7 @@ const tx = (overrides: Partial<TransactionDto>): TransactionDto => ({
   transactionDate: "2026-10-01",
   paymentMethodId: null,
   incomeSource: null,
+  importId: null,
   createdBy: { id: "u1", email: "a@example.com", displayName: null },
   createdAt: "2026-10-01T10:00:00.000Z",
   updatedAt: "2026-10-01T10:00:00.000Z",

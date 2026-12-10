@@ -11,9 +11,10 @@ const expoModulesCore = path.dirname(
 module.exports = {
   preset: "jest-expo",
   roots: ["<rootDir>/src", "<rootDir>/shared"],
-  // Expo's documented pattern, plus Redux Toolkit's ESM-only dependencies.
+  // Expo's documented pattern, plus Redux Toolkit's ESM-only dependencies and expo-router's
+  // standard-navigation (needed by expo-router/testing-library).
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|immer|@reduxjs/toolkit|redux|react-redux|reselect|styled-components)",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|immer|@reduxjs/toolkit|redux|react-redux|reselect|styled-components|standard-navigation)",
   ],
   testPathIgnorePatterns: ["/node_modules/", "<rootDir>/server/"],
   moduleNameMapper: {

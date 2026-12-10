@@ -93,10 +93,11 @@ export const paymentMethods = {
   }) satisfies RequestHandler,
 };
 
-export const budgets = {
+/** `now` decides which month is the current one (and so may be started from the previous). */
+export const createBudgetsController = (now: () => Date) => ({
   list: (async (req, res) => {
     const query = budgetListQuerySchema.parse(req.query);
-    res.json(await budgetService.listForMonth(getHousehold(req), query.year, query.month));
+    res.json(await budgetService.listForMonth(getHousehold(req), query.year, query.month, now()));
   }) satisfies RequestHandler,
 
   upsert: (async (req, res) => {
@@ -115,7 +116,7 @@ export const budgets = {
     await budgetService.remove(getHousehold(req), id);
     res.status(204).end();
   }) satisfies RequestHandler,
-};
+});
 
 /**
  * Budget alerts run after the transaction is saved; they never throw and their wait is bounded,
@@ -149,7 +150,12 @@ export const createTransactionsController = (budgetAlerts: BudgetAlerts) => ({
   create: (async (req, res) => {
     const body = createTransactionSchema.parse(req.body);
     const household = getHousehold(req);
-    const transaction = await transactionService.create(household, getAuth(req), body);
+    const { transaction, created } = await transactionService.create(household, getAuth(req), body);
+    // A replayed import was already counted when it was first created.
+    if (!created) {
+      res.status(200).json(transaction);
+      return;
+    }
     await budgetAlerts.afterExpenseSaved(household.householdId, transaction);
     res.status(201).json(transaction);
   }) satisfies RequestHandler,

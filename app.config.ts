@@ -37,6 +37,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
     plugins: [
       ...(config.plugins ?? []),
+      // Notification-capture proof of concept: linked into development builds only.
+      ["./plugins/withPaymentCaptureTest", { enabled: isDev }],
       [
         "expo-build-properties",
         {
