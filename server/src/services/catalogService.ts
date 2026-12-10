@@ -43,7 +43,7 @@ export async function updateCategory(
   if (!existing) throw notFound("CATEGORY_NOT_FOUND", "Category was not found");
   const category = await rethrowNameTaken(
     "CATEGORY_NAME_TAKEN",
-    categoriesRepository.update(existing.id, patch),
+    categoriesRepository.update(ctx.householdId, existing.id, patch),
   );
   return toCategoryDto(category);
 }
@@ -135,7 +135,7 @@ export async function updateSubCategory(
   if (!existing) throw notFound("SUBCATEGORY_NOT_FOUND", "Subcategory was not found");
   const subCategory = await rethrowNameTaken(
     "SUBCATEGORY_NAME_TAKEN",
-    subCategoriesRepository.update(existing.id, patch),
+    subCategoriesRepository.update(ctx.householdId, existing.id, patch),
   );
   return toSubCategoryDto(subCategory);
 }
@@ -150,7 +150,7 @@ export async function updatePaymentMethod(
   if (!existing) throw notFound("PAYMENT_METHOD_NOT_FOUND", "Payment method was not found");
   const method = await rethrowNameTaken(
     "PAYMENT_METHOD_NAME_TAKEN",
-    paymentMethodsRepository.update(existing.id, patch),
+    paymentMethodsRepository.update(ctx.householdId, existing.id, patch),
   );
   return toPaymentMethodDto(method);
 }

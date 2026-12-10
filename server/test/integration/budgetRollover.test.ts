@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { MonthlyBudgetDto } from "../../../shared/api.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import { getDb } from "../../src/db/firestore.js";
+import * as store from "../helpers/store.js";
 import { addMember, createCategory, createHousehold } from "../helpers/scenarios.js";
 import { createTestContext, type TestUser } from "../helpers/testApp.js";
 
@@ -30,7 +31,7 @@ const listMonth = async (user: TestUser, year: number, month: number) => {
 };
 const amounts = (budgets: MonthlyBudgetDto[]) =>
   Object.fromEntries(budgets.map((b) => [b.categoryId, b.amountAgorot]));
-const storedCount = (year: number, month: number) => getPrisma().monthlyBudget.count({ where: { year, month } });
+const storedCount = (year: number, month: number) => store.count("budgets", (b) => b.year === year && b.month === month);
 
 describe("monthly budget rollover", () => {
   it("starts the current month from the previous month's amounts, as independent budgets", async () => {
@@ -60,13 +61,16 @@ describe("monthly budget rollover", () => {
       categoryId: food.id,
       transactionDate: "2026-09-20",
     });
-    const { householdId } = await getPrisma().category.findUniqueOrThrow({ where: { id: food.id } });
-    await getPrisma().budgetAlert.create({ data: { householdId, categoryId: food.id, year: 2026, month: 9, threshold: 80 } });
+    const householdId = store.householdOf(await store.row("categories", food.id));
+    await getDb()
+      .collection(`households/${householdId}/budgetAlerts`)
+      .doc(`${food.id}-2026-9-80`)
+      .create({ categoryId: food.id, year: 2026, month: 9, threshold: 80, createdAt: new Date() });
 
     await listMonth(owner, 2026, 10);
-    expect(await getPrisma().budgetAlert.count({ where: { year: 2026, month: 10 } })).toBe(0);
-    expect(await getPrisma().budgetAlert.count({ where: { year: 2026, month: 9 } })).toBe(1);
-    expect(await getPrisma().transaction.count({ where: { transactionDate: { gte: new Date("2026-10-01") } } })).toBe(0);
+    expect(await store.count("budgetAlerts", (a) => a.year === 2026 && a.month === 10)).toBe(0);
+    expect(await store.count("budgetAlerts", (a) => a.year === 2026 && a.month === 9)).toBe(1);
+    expect(await store.count("transactions", (t) => (t.transactionDate as string) >= "2026-10-01")).toBe(0);
   });
 
   it("rolls December over into January, deciding the month in Asia/Jerusalem", async () => {
@@ -154,6 +158,6 @@ describe("monthly budget rollover", () => {
 
     await listMonth(owner, 2026, 10);
     expect(await storedCount(2026, 10)).toBe(2);
-    expect(await getPrisma().budgetRollover.count()).toBe(1);
+    expect(await store.count("budgetRollovers")).toBe(1);
   });
 });

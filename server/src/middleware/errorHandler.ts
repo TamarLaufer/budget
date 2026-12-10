@@ -2,7 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 
 import type { Logger } from "../config/logger.js";
-import { Prisma } from "../generated/prisma/client.js";
+import { RecordNotFound, UniqueViolation } from "../db/errors.js";
 import type { ApiErrorBody } from "../../../shared/api.js";
 import { AppError } from "../utils/errors.js";
 
@@ -23,13 +23,9 @@ function toAppError(error: unknown): AppError | undefined {
     );
   }
 
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2002") return new AppError(409, "CONFLICT", "Resource already exists");
-    if (error.code === "P2025") return new AppError(404, "NOT_FOUND", "Resource not found");
-    if (error.code === "P2003") {
-      return new AppError(409, "REFERENCE_CONFLICT", "Resource is referenced by other records");
-    }
-  }
+  // Repository errors a service did not translate into a more specific one.
+  if (error instanceof UniqueViolation) return new AppError(409, "CONFLICT", "Resource already exists");
+  if (error instanceof RecordNotFound) return new AppError(404, "NOT_FOUND", "Resource not found");
 
   // express.json() errors carry an HTTP status and a `type`.
   if (typeof error === "object" && error !== null && "type" in error) {

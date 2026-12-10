@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from "express";
 
-import type { Role } from "../generated/prisma/enums.js";
+import type { Role } from "../db/models.js";
 import * as membersRepository from "../repositories/membersRepository.js";
 import type { AuthContext, HouseholdContext } from "../types/auth.js";
 import { AppError, forbidden } from "../utils/errors.js";

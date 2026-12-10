@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { InvitationDto, MeDto, MembershipDto, ReceivedInvitationDto } from "../../../shared/api.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { createHousehold } from "../helpers/scenarios.js";
 import { createTestContext, type TestUser } from "../helpers/testApp.js";
 
@@ -58,7 +58,7 @@ describe("invitation flow", () => {
       expect(res.status).toBe(403);
       expect(res.body).toMatchObject({ error: { code: "EMAIL_NOT_VERIFIED" } });
     }
-    expect(await getPrisma().householdMember.count()).toBe(1);
+    expect((await store.members()).length).toBe(1);
   });
 
   it("cannot be accepted by a different user (reported as not found)", async () => {
@@ -78,13 +78,13 @@ describe("invitation flow", () => {
     const bob = ctx.user("bob");
     await createHousehold(ctx, alice);
     const id = await inviteId(alice, bob.email);
-    await getPrisma().invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await store.update("invitations", id, { expiresAt: new Date(Date.now() - 1000) });
 
     expect((await ctx.as(bob).get("/api/households/invitations/received")).body).toEqual([]);
     const res = await ctx.as(bob).post(`/api/households/invitations/${id}/accept`);
     expect(res.status).toBe(410);
     expect(res.body).toMatchObject({ error: { code: "INVITATION_EXPIRED" } });
-    expect((await getPrisma().invitation.findUniqueOrThrow({ where: { id } })).status).toBe("EXPIRED");
+    expect((await store.row("invitations", id)).status).toBe("EXPIRED");
     expect(((await ctx.as(bob).get("/api/auth/me")).body as MeDto).membership).toBeNull();
   });
 
@@ -111,7 +111,7 @@ describe("invitation flow", () => {
     );
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     expect(results.every((r) => r.status === 200 || r.status === 409)).toBe(true);
-    expect(await getPrisma().householdMember.count({ where: { user: { email: bob.email } } })).toBe(1);
+    expect((await store.members((u) => u.email === bob.email)).length).toBe(1);
   });
 
   it("prevents duplicate membership: a member of another household cannot accept", async () => {
@@ -124,7 +124,7 @@ describe("invitation flow", () => {
     const res = await ctx.as(bob).post(`/api/households/invitations/${id}/accept`);
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: { code: "ALREADY_IN_HOUSEHOLD" } });
-    expect((await getPrisma().invitation.findUniqueOrThrow({ where: { id } })).status).toBe("PENDING");
+    expect((await store.row("invitations", id)).status).toBe("PENDING");
   });
 
   it("declined invitations cannot be accepted later", async () => {
@@ -158,7 +158,7 @@ describe("invitation rules", () => {
     expect(duplicate.status).toBe(409);
     expect(duplicate.body).toMatchObject({ error: { code: "INVITATION_ALREADY_PENDING" } });
 
-    await getPrisma().invitation.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await store.update("invitations", id, { expiresAt: new Date(Date.now() - 1000) });
     expect((await invite(alice, "bob@example.com")).status).toBe(201);
   });
 
@@ -209,6 +209,6 @@ describe("invitation rules", () => {
     const id = await inviteId(alice, "bob@example.com");
 
     expect((await ctx.as(carol).delete(`/api/households/invitations/${id}`)).status).toBe(404);
-    expect((await getPrisma().invitation.findUniqueOrThrow({ where: { id } })).status).toBe("PENDING");
+    expect((await store.row("invitations", id)).status).toBe("PENDING");
   });
 });

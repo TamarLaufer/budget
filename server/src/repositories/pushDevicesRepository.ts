@@ -1,34 +1,47 @@
-import { getPrisma, type Db } from "../db/prisma.js";
+import { pushDevices, users } from "../db/collections.js";
+import { fields, getDb } from "../db/firestore.js";
+import { keyedId } from "../db/ids.js";
+
+/** One document per Expo push token (the id is derived from the token), so a token is unique. */
+const deviceRef = (expoPushToken: string) => pushDevices().doc(keyedId("push", expoPushToken));
 
 /**
- * Registers a device for `userId`. A token is unique: if another account registered it before
- * (same phone, different sign-in), it moves to this user so the previous account stops receiving.
+ * Registers a device for `userId`. If another account registered the token before (same phone,
+ * different sign-in), it moves to this user so the previous account stops receiving.
  */
-export function upsert(data: { userId: string; expoPushToken: string; platform: string }, db: Db = getPrisma()) {
-  const { userId, expoPushToken, platform } = data;
-  return db.pushDevice.upsert({
-    where: { expoPushToken },
-    create: data,
-    update: { userId, platform },
-  });
+export async function upsert(data: { userId: string; expoPushToken: string; platform: string }): Promise<void> {
+  await deviceRef(data.expoPushToken).set({ ...data, updatedAt: new Date() }, { merge: true });
 }
 
 /** Removes the token only if it belongs to `userId`. */
-export function removeForUser(userId: string, expoPushToken: string, db: Db = getPrisma()) {
-  return db.pushDevice.deleteMany({ where: { userId, expoPushToken } });
+export async function removeForUser(userId: string, expoPushToken: string): Promise<void> {
+  const ref = deviceRef(expoPushToken);
+  await getDb().runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (doc.exists && doc.get("userId") === userId) tx.delete(ref);
+  });
 }
 
-export function removeTokens(expoPushTokens: string[], db: Db = getPrisma()) {
-  return db.pushDevice.deleteMany({ where: { expoPushToken: { in: expoPushTokens } } });
+export async function removeTokens(expoPushTokens: string[]): Promise<void> {
+  const batch = getDb().batch();
+  for (const token of expoPushTokens) batch.delete(deviceRef(token));
+  await batch.commit();
 }
+
+/** Firestore's limit on values in one `in` filter. */
+const IN_LIMIT = 30;
 
 /**
  * Devices of the household's *current* members who opted in to budget alerts. Membership is
  * checked at send time, so a user who left the household receives nothing more from it.
  */
-export function listBudgetAlertRecipients(householdId: string, db: Db = getPrisma()) {
-  return db.pushDevice.findMany({
-    where: { user: { budgetAlertsEnabled: true, membership: { is: { householdId } } } },
-    select: { expoPushToken: true },
-  });
+export async function listBudgetAlertRecipients(householdId: string): Promise<{ expoPushToken: string }[]> {
+  const members = await users().where("householdId", "==", householdId).where("budgetAlertsEnabled", "==", true).get();
+  const ids = members.docs.map((doc) => doc.id);
+  const result: { expoPushToken: string }[] = [];
+  for (let i = 0; i < ids.length; i += IN_LIMIT) {
+    const devices = await pushDevices().where("userId", "in", ids.slice(i, i + IN_LIMIT)).get();
+    for (const doc of devices.docs) result.push({ expoPushToken: fields<{ expoPushToken: string }>(doc).expoPushToken });
+  }
+  return result;
 }

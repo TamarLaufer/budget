@@ -1,6 +1,6 @@
 /**
- * Transaction dates are calendar dates ("YYYY-MM-DD") stored in a PostgreSQL DATE column.
- * Prisma maps DATE to a JS Date at UTC midnight, so all conversions here are done in UTC
+ * Transaction dates are calendar dates ("YYYY-MM-DD"), stored as that string in Firestore and
+ * handled in the services as a JS Date at UTC midnight, so all conversions here are done in UTC
  * to avoid off-by-one-day bugs from the server's local time zone.
  */
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -37,7 +37,7 @@ export function yearRange(year: number): { gte: Date; lt: Date } {
 /**
  * The household's calendar month at `now`. The app is used in Israel and the mobile client
  * groups transactions by the user's local date, so "this month" is evaluated in that zone,
- * not in the server's (UTC on Render).
+ * not in the server's (UTC on Cloud Functions).
  */
 export const HOUSEHOLD_TIME_ZONE = "Asia/Jerusalem";
 

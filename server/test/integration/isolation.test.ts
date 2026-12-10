@@ -13,7 +13,7 @@ import type {
   PaymentMethodDto,
   TransactionDto,
 } from "../../../shared/api.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { createCategory, createHousehold } from "../helpers/scenarios.js";
 import { createTestContext } from "../helpers/testApp.js";
 
@@ -58,14 +58,13 @@ async function setupTwoHouseholds() {
 }
 
 async function snapshotB() {
-  const prisma = getPrisma();
   return {
-    transactions: await prisma.transaction.findMany({ orderBy: { id: "asc" } }),
-    categories: await prisma.category.findMany({ orderBy: { id: "asc" } }),
-    budgets: await prisma.monthlyBudget.findMany({ orderBy: { id: "asc" } }),
-    members: await prisma.householdMember.findMany({ orderBy: { id: "asc" } }),
-    invitations: await prisma.invitation.findMany({ orderBy: { id: "asc" } }),
-    households: await prisma.household.findMany({ orderBy: { id: "asc" } }),
+    transactions: await store.rows("transactions"),
+    categories: await store.rows("categories"),
+    budgets: await store.rows("budgets"),
+    members: await store.members(),
+    invitations: await store.rows("invitations"),
+    households: await store.rows("households"),
   };
 }
 
@@ -174,8 +173,8 @@ describe("household isolation", () => {
     for (const res of await Promise.all(bodies)) {
       expect(res.status).toBe(400);
     }
-    expect(await getPrisma().transaction.count({ where: { householdId: hid } })).toBe(1);
-    expect(await getPrisma().category.count({ where: { householdId: hid } })).toBe(1);
+    expect(await store.count("transactions", (t) => store.householdOf(t) === hid)).toBe(1);
+    expect(await store.count("categories", (c) => store.householdOf(c) === hid)).toBe(1);
   });
 
   it("a user with no household cannot reach any household resource", async () => {

@@ -12,25 +12,6 @@ jobs:
   verify:
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: budget_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      # Throwaway CI database; no production secrets are needed or available here.
-      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/budget_test
-
     steps:
       - uses: actions/checkout@v4
 
@@ -45,9 +26,19 @@ jobs:
       - name: Install app dependencies
         run: npm ci
 
-      - name: Install server dependencies (also generates the Prisma client)
+      - name: Install server dependencies
         run: npm ci
         working-directory: server
+
+      # Integration tests run against the Firestore emulator (demo project, in memory), which
+      # needs Java 21+ and the Firebase CLI. No Firebase credentials are needed or available here.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install the Firebase CLI
+        run: npm install -g firebase-tools@15
 
       - name: Typecheck
         run: npm run typecheck

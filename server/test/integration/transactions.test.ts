@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CategoryDto, PaymentMethodDto, TransactionDto } from "../../../shared/api.js";
 import { MAX_AMOUNT_AGOROT } from "../../../shared/limits.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { addMember, createCategory, createHousehold } from "../helpers/scenarios.js";
 import { createTestContext, type TestUser } from "../helpers/testApp.js";
 
@@ -66,8 +66,8 @@ describe("transaction CRUD", () => {
     const { owner, food } = await setup();
     const res = await create(owner, expense(food.id, { amountAgorot: 1 }));
     expect((res.body as TransactionDto).amountAgorot).toBe(1);
-    const row = await getPrisma().transaction.findFirstOrThrow();
-    expect(Number.isInteger(row.amountAgorot)).toBe(true);
+    const [row] = await store.rows("transactions");
+    expect(Number.isInteger(row!.amountAgorot)).toBe(true);
   });
 
   it("records a payment method from the same household", async () => {
@@ -97,7 +97,7 @@ describe("transaction validation", () => {
     const res = await create(owner, expense(food.id, override));
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({ error: { code } });
-    expect(await getPrisma().transaction.count()).toBe(0);
+    expect(await store.count("transactions")).toBe(0);
   });
 
   it("rejects new transactions in an inactive category but keeps existing ones editable", async () => {
@@ -133,7 +133,7 @@ describe("transaction import idempotency", () => {
     const again = await create(owner, expense(food.id, { importId: IMPORT_ID }));
     expect(again.status).toBe(200);
     expect((again.body as TransactionDto).id).toBe((first.body as TransactionDto).id);
-    expect(await getPrisma().transaction.count()).toBe(1);
+    expect(await store.count("transactions")).toBe(1);
   });
 
   it("returns the import id, so a client can tell which records were already imported", async () => {
@@ -159,7 +159,7 @@ describe("transaction import idempotency", () => {
     const a = await create(owner, expense(food.id, { description: "Cafe", importId: `${IMPORT_ID}A` }));
     const b = await create(owner, expense(food.id, { description: "Cafe", importId: `${IMPORT_ID}B` }));
     expect([a.status, b.status]).toEqual([201, 201]);
-    expect(await getPrisma().transaction.count()).toBe(2);
+    expect(await store.count("transactions")).toBe(2);
   });
 
   it("refuses an import id reused for a different amount", async () => {
@@ -168,7 +168,7 @@ describe("transaction import idempotency", () => {
     const res = await create(owner, expense(food.id, { importId: IMPORT_ID, amountAgorot: 100 }));
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: { code: "IMPORT_ID_CONFLICT" } });
-    expect(await getPrisma().transaction.count()).toBe(1);
+    expect(await store.count("transactions")).toBe(1);
   });
 
   it("stores one expense when the same import is submitted concurrently", async () => {
@@ -176,7 +176,7 @@ describe("transaction import idempotency", () => {
     const results = await Promise.all([1, 2, 3].map(() => create(owner, expense(food.id, { importId: IMPORT_ID }))));
     expect(results.map((r) => r.status).sort()).toEqual([200, 200, 201]);
     expect(new Set(results.map((r) => (r.body as TransactionDto).id)).size).toBe(1);
-    expect(await getPrisma().transaction.count()).toBe(1);
+    expect(await store.count("transactions")).toBe(1);
   });
 
   it("scopes import ids to the household", async () => {
@@ -186,7 +186,7 @@ describe("transaction import idempotency", () => {
     const otherFood = await createCategory(ctx, other, "Food");
     expect((await create(owner, expense(food.id, { importId: IMPORT_ID }))).status).toBe(201);
     expect((await create(other, expense(otherFood.id, { importId: IMPORT_ID }))).status).toBe(201);
-    expect(await getPrisma().transaction.count()).toBe(2);
+    expect(await store.count("transactions")).toBe(2);
   });
 
   it.each([
@@ -247,8 +247,8 @@ describe("transaction listing and filters", () => {
     const later = ((await create(owner, expense(food.id, { transactionDate: "2026-10-20" }))).body as TransactionDto).id;
     // Three exact ties on date and creation time, and one created later the same day.
     const [newer, ...tied] = ids as [string, ...string[]];
-    await getPrisma().transaction.updateMany({ where: { id: { in: tied } }, data: { createdAt: new Date("2026-10-15T08:00:00.000Z") } });
-    await getPrisma().transaction.update({ where: { id: newer }, data: { createdAt: new Date("2026-10-15T09:00:00.000Z") } });
+    for (const id of tied) await store.update("transactions", id, { createdAt: new Date("2026-10-15T08:00:00.000Z") });
+    await store.update("transactions", newer, { createdAt: new Date("2026-10-15T09:00:00.000Z") });
 
     // Ties fall back to descending id in code-unit order (compareTransactions in the app).
     const tiedDescending = [...tied].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));

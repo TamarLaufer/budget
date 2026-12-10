@@ -4,7 +4,8 @@ import type {
   MembershipDto,
   ReceivedInvitationDto,
 } from "../../../shared/api.js";
-import { getPrisma } from "../db/prisma.js";
+import { getDb } from "../db/firestore.js";
+import * as householdsRepository from "../repositories/householdsRepository.js";
 import * as invitationsRepository from "../repositories/invitationsRepository.js";
 import * as membersRepository from "../repositories/membersRepository.js";
 import type { AuthContext, HouseholdContext } from "../types/auth.js";
@@ -44,16 +45,18 @@ export async function createInvitation(
   }
 
   const now = new Date();
-  // Expired invitations must not block a fresh one (partial unique index on PENDING).
-  await invitationsRepository.expireStalePending(ctx.householdId, input.email, now);
+  // An expired pending invitation does not block a fresh one; the repository expires it.
   try {
-    const invitation = await invitationsRepository.create({
-      householdId: ctx.householdId,
-      email: input.email,
-      role: input.role,
-      invitedByUserId: auth.user.id,
-      expiresAt: new Date(now.getTime() + INVITATION_TTL_DAYS * DAY_MS),
-    });
+    const invitation = await invitationsRepository.create(
+      {
+        householdId: ctx.householdId,
+        email: input.email,
+        role: input.role,
+        invitedByUserId: auth.user.id,
+        expiresAt: new Date(now.getTime() + INVITATION_TTL_DAYS * DAY_MS),
+      },
+      now,
+    );
     return toInvitationDto(invitation, now);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -100,30 +103,32 @@ async function findAnswerable(auth: AuthContext, invitationId: string) {
 }
 
 /**
- * Joins the household atomically: the membership row and the ACCEPTED status are written in one
- * transaction. Unique(userId) on HouseholdMember rules out duplicate/second memberships even under
- * concurrent requests, and the conditional status update ensures an invitation is used only once.
+ * Joins the household atomically: one Firestore transaction reads the user and the invitation,
+ * then writes the membership and the ACCEPTED status. Concurrent requests touching the same user
+ * or invitation are serialized (the later one is retried and sees the first one's writes), so a
+ * user never gets a second membership and an invitation is used only once.
  */
 export async function accept(auth: AuthContext, invitationId: string): Promise<MembershipDto> {
-  const invitation = await findAnswerable(auth, invitationId);
-  try {
-    return await getPrisma().$transaction(async (tx) => {
-      if (await membersRepository.findByUserId(auth.user.id, tx)) {
-        throw alreadyInHousehold();
-      }
-      const member = await membersRepository.create(
-        { householdId: invitation.householdId, userId: auth.user.id, role: invitation.role },
-        tx,
-      );
-      if (!(await invitationsRepository.transitionFromPending(invitation.id, "ACCEPTED", tx))) {
-        throw conflict("INVITATION_NOT_PENDING", "The invitation is no longer pending");
-      }
-      return { household: toHouseholdDto(member.household), role: member.role };
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) throw alreadyInHousehold();
-    throw error;
-  }
+  const answerable = await findAnswerable(auth, invitationId);
+  const membership = await getDb().runTransaction(async (tx) => {
+    if (await membersRepository.findByUserId(auth.user.id, tx)) {
+      throw alreadyInHousehold();
+    }
+    const invitation = await invitationsRepository.findForRecipient(answerable.id, auth.user.email, tx);
+    if (invitation?.status !== "PENDING") {
+      throw conflict("INVITATION_NOT_PENDING", "The invitation is no longer pending");
+    }
+    const member = membersRepository.join(
+      tx,
+      { householdId: invitation.householdId, userId: auth.user.id, role: invitation.role },
+      new Date(),
+    );
+    invitationsRepository.setStatus(tx, invitation.id, "ACCEPTED");
+    return member;
+  });
+  const household = await householdsRepository.findById(membership.householdId);
+  if (!household) throw invitationNotFound();
+  return { household: toHouseholdDto(household), role: membership.role };
 }
 
 export async function decline(auth: AuthContext, invitationId: string): Promise<void> {

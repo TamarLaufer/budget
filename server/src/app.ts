@@ -4,7 +4,7 @@ import helmet from "helmet";
 
 import type { AppConfig } from "./config/env.js";
 import type { Logger } from "./config/logger.js";
-import { getPrisma } from "./db/prisma.js";
+import { getDb } from "./db/firestore.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { apiRateLimit } from "./middleware/rateLimit.js";
 import { createApiRouter } from "./routes/index.js";
@@ -21,12 +21,14 @@ export interface AppDependencies {
   pushSender: PushSender;
   /** Clock for "current month" decisions; injectable for tests. */
   now?: () => Date;
+  /** How long a save waits for budget-alert work (see budgetAlertService). */
+  alertDeadlineMs?: number;
 }
 
 const JSON_BODY_LIMIT = "100kb";
 
-export function createApp({ config, logger, tokenVerifier, pushSender, now }: AppDependencies): Express {
-  const budgetAlerts = createBudgetAlerts({ pushSender, logger, now });
+export function createApp({ config, logger, tokenVerifier, pushSender, now, alertDeadlineMs }: AppDependencies): Express {
+  const budgetAlerts = createBudgetAlerts({ pushSender, logger, now, deadlineMs: alertDeadlineMs });
   const app = express();
 
   app.disable("x-powered-by");
@@ -51,7 +53,8 @@ export function createApp({ config, logger, tokenVerifier, pushSender, now }: Ap
     res.json({ status: "ok" });
   });
   app.get("/health/ready", async (_req, res) => {
-    await getPrisma().$queryRaw`SELECT 1`;
+    // One document read: proves Firestore is reachable with the function's credentials.
+    await getDb().collection("health").doc("ready").get();
     res.json({ status: "ok" });
   });
 

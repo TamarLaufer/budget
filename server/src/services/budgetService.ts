@@ -45,11 +45,11 @@ export async function updateAmount(
 ): Promise<MonthlyBudgetDto> {
   const existing = await budgetsRepository.findInHousehold(ctx.householdId, budgetId);
   if (!existing) throw budgetNotFound();
-  return toBudgetDto(await budgetsRepository.updateAmount(existing.id, amountAgorot));
+  return toBudgetDto(await budgetsRepository.updateAmount(ctx.householdId, existing.id, amountAgorot));
 }
 
 export async function remove(ctx: HouseholdContext, budgetId: string): Promise<void> {
   const existing = await budgetsRepository.findInHousehold(ctx.householdId, budgetId);
   if (!existing) throw budgetNotFound();
-  await budgetsRepository.remove(existing.id);
+  await budgetsRepository.remove(ctx.householdId, existing.id);
 }

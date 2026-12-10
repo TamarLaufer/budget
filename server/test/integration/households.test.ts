@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CategoryDto, MemberDto, MembershipDto } from "../../../shared/api.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { DEFAULT_CATEGORY_NAMES } from "../../src/services/defaultCategories.js";
 import { addMember, createHousehold } from "../helpers/scenarios.js";
 import { createTestContext } from "../helpers/testApp.js";
@@ -32,7 +32,7 @@ describe("household creation", () => {
     const second = await ctx.as(alice).post("/api/households").send({ name: "Second" });
     expect(second.status).toBe(409);
     expect(second.body).toMatchObject({ error: { code: "ALREADY_IN_HOUSEHOLD" } });
-    expect(await getPrisma().household.count()).toBe(1);
+    expect(await store.count("households")).toBe(1);
   });
 
   it("is safe under concurrent creation requests", async () => {
@@ -43,7 +43,7 @@ describe("household creation", () => {
     );
     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
     expect(results.filter((r) => r.status === 409)).toHaveLength(2);
-    expect(await getPrisma().householdMember.count()).toBe(1);
+    expect((await store.members()).length).toBe(1);
   });
 
   it("validates the name and rejects unknown fields", async () => {

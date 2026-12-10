@@ -1,4 +1,4 @@
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { RequestHandler } from "express";
 
 import type { ApiErrorBody } from "../../../shared/api.js";
@@ -7,11 +7,15 @@ const tooManyRequests: ApiErrorBody = {
   error: { code: "RATE_LIMITED", message: "Too many requests, please try again later" },
 };
 
+/** Requests whose client address is unknown (e.g. through a local socket) share one bucket. */
+const UNKNOWN_IP = "unknown-ip";
+
 /** Coarse per-IP limit for the whole API. */
 export function apiRateLimit(options: { windowMs: number; max: number }): RequestHandler {
   return rateLimit({
     windowMs: options.windowMs,
     limit: options.max,
+    keyGenerator: (req) => (req.ip ? ipKeyGenerator(req.ip) : UNKNOWN_IP),
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: tooManyRequests,

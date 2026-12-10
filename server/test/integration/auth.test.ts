@@ -1,7 +1,7 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { createTestContext, EXPIRED_TOKEN, REVOKED_TOKEN } from "../helpers/testApp.js";
 
 const ctx = createTestContext();
@@ -44,7 +44,7 @@ describe("authentication", () => {
 
     const second = await ctx.as(alice).get("/api/auth/me");
     expect((second.body as { user: { id: string } }).user.id).toBe((first.body as { user: { id: string } }).user.id);
-    expect(await getPrisma().user.count()).toBe(1);
+    expect(await store.count("users")).toBe(1);
   });
 
   it("never exposes the Firebase uid", async () => {

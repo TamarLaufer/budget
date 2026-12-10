@@ -1,4 +1,5 @@
-import { getPrisma, type Db } from "../db/prisma.js";
+import { inHousehold } from "../db/collections.js";
+import { FirestoreCode, firestoreCode } from "../db/firestore.js";
 
 export interface BudgetAlertKey {
   householdId: string;
@@ -7,11 +8,19 @@ export interface BudgetAlertKey {
   month: number;
 }
 
+const alertRef = (key: BudgetAlertKey, threshold: number) =>
+  inHousehold(key.householdId, "budgetAlerts").doc(`${key.categoryId}-${key.year}-${key.month}-${threshold}`);
+
 /**
- * Records that `threshold` was reached. Returns true only for the single caller whose insert
- * created the row; concurrent or repeated callers get false (ON CONFLICT DO NOTHING).
+ * Records that `threshold` was reached. Returns true only for the single caller whose create
+ * made the document; concurrent or repeated callers get false (the document already exists).
  */
-export async function claim(key: BudgetAlertKey, threshold: number, db: Db = getPrisma()): Promise<boolean> {
-  const { count } = await db.budgetAlert.createMany({ data: [{ ...key, threshold }], skipDuplicates: true });
-  return count === 1;
+export async function claim(key: BudgetAlertKey, threshold: number): Promise<boolean> {
+  try {
+    await alertRef(key, threshold).create({ categoryId: key.categoryId, year: key.year, month: key.month, threshold, createdAt: new Date() });
+    return true;
+  } catch (error) {
+    if (firestoreCode(error) === FirestoreCode.ALREADY_EXISTS) return false;
+    throw error;
+  }
 }

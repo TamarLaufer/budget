@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SubCategoryDto, TransactionDto } from "../../../shared/api.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { addMember, createCategory, createHousehold } from "../helpers/scenarios.js";
 import { createTestContext, type TestUser } from "../helpers/testApp.js";
 
@@ -97,7 +97,7 @@ describe("subcategory management", () => {
       expect(res.status).toBe(403);
       expect(res.body).toMatchObject({ error: { code: "INSUFFICIENT_ROLE" } });
     }
-    expect(await getPrisma().subCategory.findUniqueOrThrow({ where: { id: bakery.id } })).toMatchObject({
+    expect(await store.row("subCategories", bakery.id)).toMatchObject({
       name: "Bakery",
       isActive: true,
     });
@@ -113,7 +113,7 @@ describe("subcategory management", () => {
     expect(update.status).toBe(404);
     const list = await ctx.as(outsider).get(`/api/subcategories?categoryId=${food.id}&includeInactive=true`);
     expect(list.status).toBe(404);
-    expect(await getPrisma().subCategory.findUniqueOrThrow({ where: { id: bakery.id } })).toMatchObject({
+    expect(await store.row("subCategories", bakery.id)).toMatchObject({
       name: "Bakery",
       isActive: true,
     });

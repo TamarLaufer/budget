@@ -18,5 +18,5 @@
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src", "test", "prisma", "scripts", "*.ts", "../shared"]
+  "include": ["src", "test", "*.ts", "../shared"]
 }

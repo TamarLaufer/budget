@@ -7,11 +7,14 @@ const booleanFromString = z
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 
-  /** Firebase project whose ID tokens are accepted. Required outside tests. */
+  /**
+   * Firebase project whose ID tokens are accepted and whose Firestore holds the data. Required
+   * outside tests; on Cloud Functions it defaults to the project the function runs in.
+   */
   FIREBASE_PROJECT_ID: z.string().min(1).optional(),
+  GCLOUD_PROJECT: z.string().min(1).optional(),
   /**
    * Base64 of a service-account JSON. Only needed for revocation checks; ID-token signature
    * verification itself uses Google's public keys. Alternatively set GOOGLE_APPLICATION_CREDENTIALS.
@@ -37,7 +40,6 @@ type Env = z.infer<typeof envSchema>;
 export interface AppConfig {
   nodeEnv: Env["NODE_ENV"];
   port: number;
-  databaseUrl: string;
   logLevel: Env["LOG_LEVEL"];
   firebase: {
     projectId: string | undefined;
@@ -59,17 +61,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   const e = result.data;
 
-  if (e.NODE_ENV === "production" && !e.FIREBASE_PROJECT_ID) {
+  const projectId = e.FIREBASE_PROJECT_ID ?? e.GCLOUD_PROJECT;
+  if (e.NODE_ENV === "production" && !projectId) {
     throw new Error("Invalid environment configuration:\n  FIREBASE_PROJECT_ID: required in production");
   }
 
   return {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
-    databaseUrl: e.DATABASE_URL,
     logLevel: e.LOG_LEVEL,
     firebase: {
-      projectId: e.FIREBASE_PROJECT_ID,
+      projectId,
       serviceAccountBase64: e.FIREBASE_SERVICE_ACCOUNT_BASE64,
       checkRevoked: e.FIREBASE_CHECK_REVOKED,
     },

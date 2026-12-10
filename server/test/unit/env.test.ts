@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { loadConfig } from "../../src/config/env.js";
 
-const base = { DATABASE_URL: "postgresql://localhost/db" };
+const base = {};
 
 describe("loadConfig", () => {
   it("applies secure defaults", () => {
@@ -13,8 +13,9 @@ describe("loadConfig", () => {
     expect(config.trustProxy).toBe(0);
   });
 
-  it("requires DATABASE_URL", () => {
-    expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
+  it("uses the Cloud Functions project when FIREBASE_PROJECT_ID is not set", () => {
+    expect(loadConfig({ NODE_ENV: "production", GCLOUD_PROJECT: "fn-project" }).firebase.projectId).toBe("fn-project");
+    expect(loadConfig({ NODE_ENV: "production", GCLOUD_PROJECT: "fn", FIREBASE_PROJECT_ID: "explicit" }).firebase.projectId).toBe("explicit");
   });
 
   it("requires FIREBASE_PROJECT_ID in production", () => {

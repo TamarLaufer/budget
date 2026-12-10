@@ -12,7 +12,7 @@ const BEARER = /^Bearer ([A-Za-z0-9._-]+)$/;
  *
  * 1. Requires `Authorization: Bearer <Firebase ID token>`.
  * 2. Verifies the token on every request (no server-side session cache).
- * 3. Maps the Firebase uid to the application user in PostgreSQL, creating it on first sign-in.
+ * 3. Maps the Firebase uid to the application user in Firestore, creating it on first sign-in.
  * 4. Sets `req.auth`. Nothing in the request body, query or params can change who the user is.
  */
 export function authenticate(verifier: TokenVerifier): RequestHandler {

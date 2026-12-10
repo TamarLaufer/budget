@@ -92,9 +92,13 @@ export function createTestContext(options: { rateLimitMax?: number } = {}): Test
   const verifier = new FakeTokenVerifier();
   const push = new FakePushSender();
   const clock = { now: TEST_NOW };
+  // Users are keyed by their Firebase uid, so each test gets fresh uids, as a fresh database
+  // used to give fresh users (otherwise per-user state such as rate limits carries over).
+  let generation = 0;
   beforeEach(() => {
     push.reset();
     clock.now = TEST_NOW;
+    generation += 1;
   });
   const app = createApp({
     config: {
@@ -119,7 +123,7 @@ export function createTestContext(options: { rateLimitMax?: number } = {}): Test
     push,
     clock,
     user(name, { emailVerified = true, email } = {}) {
-      const user = { token: `token-${name}`, uid: `uid-${name}`, email: email ?? `${name}@example.com` };
+      const user = { token: `token-${name}`, uid: `uid-${name}-${generation}`, email: email ?? `${name}@example.com` };
       verifier.register(user.token, { uid: user.uid, email: user.email, emailVerified });
       return user;
     },

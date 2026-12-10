@@ -1,18 +1,19 @@
-import { afterAll, beforeEach, inject } from "vitest";
+import { afterAll, beforeEach } from "vitest";
 
-// Must run before any module calls getPrisma().
-process.env.DATABASE_URL = inject("databaseUrl");
+import { assertSafeTestProject } from "./globalSetup.js";
 
-const { disconnectPrisma, getPrisma } = await import("../../src/db/prisma.js");
+const { host, projectId } = assertSafeTestProject();
+// Must be set before any module calls getDb().
+process.env.GCLOUD_PROJECT = projectId;
 
-/** Every test starts from an empty database. */
+const { closeDb } = await import("../../src/db/firestore.js");
+
+/** Every test starts from an empty database (the emulator's reset endpoint). */
 beforeEach(async () => {
-  await getPrisma().$executeRawUnsafe(
-    `TRUNCATE TABLE "Transaction", "MonthlyBudget", "SubCategory", "Category", "PaymentMethod",
-       "Invitation", "HouseholdMember", "Household", "User", "PushDevice", "BudgetAlert", "BudgetRollover" RESTART IDENTITY CASCADE`,
-  );
+  const response = await fetch(`http://${host}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: "DELETE" });
+  if (!response.ok) throw new Error(`Could not clear the Firestore emulator: ${response.status}`);
 });
 
 afterAll(async () => {
-  await disconnectPrisma();
+  await closeDb();
 });

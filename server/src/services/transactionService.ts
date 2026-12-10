@@ -5,7 +5,6 @@ import * as transactionsRepository from "../repositories/transactionsRepository.
 import type { TransactionData, TransactionFilter } from "../repositories/transactionsRepository.js";
 import type { AuthContext, HouseholdContext } from "../types/auth.js";
 import { dateOnlyToDate, dateToDateOnly, monthRange, yearRange } from "../utils/dates.js";
-import { Prisma } from "../generated/prisma/client.js";
 import { badRequest, conflict, forbidden, notFound } from "../utils/errors.js";
 import { toTransactionDto } from "../utils/serializers.js";
 import type { CreateTransactionInput, UpdateTransactionInput } from "../validators/resourceValidators.js";
@@ -97,7 +96,7 @@ async function validateReferences(
   }
 }
 
-type TransactionRow = NonNullable<Awaited<ReturnType<typeof transactionsRepository.findByImportId>>>;
+type TransactionRow = transactionsRepository.TransactionWithCreator;
 
 /**
  * An import id already used in this household: the same import retried, so its transaction is
@@ -134,17 +133,9 @@ export async function create(
     if (existing) return { transaction: replayedImport(existing, data), created: false };
   }
   await validateReferences(ctx, data);
-  try {
-    const transaction = await transactionsRepository.create(ctx.householdId, auth.user.id, data, importId);
-    return { transaction: toTransactionDto(transaction), created: true };
-  } catch (error) {
-    // Two concurrent submissions of the same import: the unique index lets only one insert win.
-    if (importId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      const existing = await transactionsRepository.findByImportId(ctx.householdId, importId);
-      if (existing) return { transaction: replayedImport(existing, data), created: false };
-    }
-    throw error;
-  }
+  // Two concurrent submissions of the same import: only one creates it; the other gets it back.
+  const { transaction, created } = await transactionsRepository.create(ctx.householdId, auth.user.id, data, importId);
+  return { transaction: created ? toTransactionDto(transaction) : replayedImport(transaction, data), created };
 }
 
 /** Any member may record transactions; only the creator or an OWNER/ADMIN may change them. */
@@ -179,12 +170,12 @@ export async function update(
       patch.incomeSource !== undefined ? patch.incomeSource : type === "EXPENSE" ? null : existing.incomeSource,
   };
   await validateReferences(ctx, data, existing);
-  return toTransactionDto(await transactionsRepository.update(existing.id, data));
+  return toTransactionDto(await transactionsRepository.update(ctx.householdId, existing.id, data));
 }
 
 export async function remove(ctx: HouseholdContext, auth: AuthContext, transactionId: string): Promise<void> {
   const existing = await transactionsRepository.findInHousehold(ctx.householdId, transactionId);
   if (!existing) throw transactionNotFound();
   assertCanModify(ctx, auth, existing.createdByUserId);
-  await transactionsRepository.remove(existing.id);
+  await transactionsRepository.remove(ctx.householdId, existing.id);
 }

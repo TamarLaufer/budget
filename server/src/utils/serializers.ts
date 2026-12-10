@@ -25,10 +25,10 @@ import type {
   PaymentMethod,
   Transaction,
   SubCategory,
-} from "../generated/prisma/client.js";
+} from "../db/models.js";
 import { dateToDateOnly } from "./dates.js";
 
-type UserRow = { id: string; email: string; displayName: string | null };
+import type { UserRow } from "../db/models.js";
 
 export const toUserDto = (u: UserRow): UserDto => ({
   id: u.id,
@@ -49,7 +49,7 @@ export const toMemberDto = (m: HouseholdMember & { user: UserRow }): MemberDto =
   user: toUserDto(m.user),
 });
 
-// The database CHECK constraint guarantees invitations never carry the OWNER role.
+// Invitations are only ever created with an invitable role (request validation).
 const invitableRole = (role: Invitation["role"]): InvitableRole => (role === "OWNER" ? "MEMBER" : role);
 
 /** A PENDING invitation past its expiry is reported as EXPIRED even before it is updated. */

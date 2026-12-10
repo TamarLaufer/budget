@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// All household data is read and written only by the Spendo API (Cloud Functions, Admin SDK),
+// which enforces household membership, roles and validation. The Admin SDK bypasses these rules;
+// every direct client access is denied, so the app's Firebase SDK can never touch the data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

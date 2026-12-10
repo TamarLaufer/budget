@@ -1,4 +1,4 @@
-import type { Role } from "../generated/prisma/enums.js";
+import type { Role } from "../db/models.js";
 
 /** Identity proven by a verified Firebase ID token. */
 export interface VerifiedIdentity {

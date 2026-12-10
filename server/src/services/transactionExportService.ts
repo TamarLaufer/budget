@@ -1,15 +1,8 @@
 import { Buffer } from "node:buffer";
 import ExcelJS from "exceljs";
 
-import { getPrisma } from "../db/prisma.js";
-import {
-  listExportBatch,
-  TRANSACTION_EXPORT_BATCH_SIZE,
-} from "../repositories/transactionsRepository.js";
+import { readForExport } from "../repositories/transactionsRepository.js";
 import type { HouseholdContext } from "../types/auth.js";
-
-type ExportTransaction =
-  Awaited<ReturnType<typeof listExportBatch>>[number];
 
 function createSheet(workbook: ExcelJS.Workbook, name: string) {
   const sheet = workbook.addWorksheet(name, {
@@ -48,33 +41,11 @@ function createSheet(workbook: ExcelJS.Workbook, name: string) {
   return sheet;
 }
 
-/** Reads a consistent snapshot, including transactions beyond the first batch. */
-async function readTransactions(householdId: string) {
-  return getPrisma().$transaction(
-    async (db) => {
-      const transactions: ExportTransaction[] = [];
-      let afterId: string | undefined;
-
-      while (true) {
-        const batch = await listExportBatch(householdId, afterId, db);
-        transactions.push(...batch);
-
-        const last = batch.at(-1);
-        if (!last || batch.length < TRANSACTION_EXPORT_BATCH_SIZE) break;
-
-        afterId = last.id;
-      }
-
-      return transactions;
-    },
-    { isolationLevel: "RepeatableRead", timeout: 30_000 },
-  );
-}
-
 export async function exportTransactionsToExcel(
   ctx: HouseholdContext,
 ): Promise<Buffer> {
-  const transactions = await readTransactions(ctx.householdId);
+  // One consistent snapshot of every transaction and the names it refers to.
+  const { transactions, categoryNames, subCategoryNames, paymentMethodNames } = await readForExport(ctx.householdId);
 
   transactions.sort(
     (a, b) =>
@@ -88,7 +59,7 @@ export async function exportTransactionsToExcel(
   workbook.created = new Date();
 
   for (const transaction of transactions) {
-    // PostgreSQL DATE values are represented as UTC dates.
+    // Calendar dates are represented as UTC midnight.
     const month = transaction.transactionDate.toISOString().slice(0, 7);
     const sheet =
       workbook.getWorksheet(month) ?? createSheet(workbook, month);
@@ -96,11 +67,11 @@ export async function exportTransactionsToExcel(
     sheet.addRow({
       date: transaction.transactionDate,
       type: transaction.type === "EXPENSE" ? "הוצאה" : "הכנסה",
-      category: transaction.category?.name ?? "",
-      subCategory: transaction.subCategory?.name ?? "",
+      category: (transaction.categoryId && categoryNames.get(transaction.categoryId)) || "",
+      subCategory: (transaction.subCategoryId && subCategoryNames.get(transaction.subCategoryId)) || "",
       description: transaction.description ?? "",
       amount: transaction.amountAgorot / 100,
-      paymentMethod: transaction.paymentMethod?.name ?? "",
+      paymentMethod: (transaction.paymentMethodId && paymentMethodNames.get(transaction.paymentMethodId)) || "",
       incomeSource: transaction.incomeSource ?? "",
       createdBy:
         transaction.createdBy.displayName?.trim() ||

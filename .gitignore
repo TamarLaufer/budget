@@ -52,3 +52,9 @@ google-services.json
 
 # Gradle output of local Expo modules
 modules/*/android/build/
+
+# Firebase
+server/functions/
+.firebase/
+*-debug.log
+server/.firestore-dev/

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CategoryDto, MeDto, MemberDto, TransactionDto } from "../../../shared/api.js";
-import { getPrisma } from "../../src/db/prisma.js";
+import * as store from "../helpers/store.js";
 import { addMember, createCategory, createHousehold } from "../helpers/scenarios.js";
 import { createTestContext, type TestUser } from "../helpers/testApp.js";
 
@@ -101,8 +101,8 @@ describe("budget alerts: thresholds", () => {
     await spend(owner, food, 200_000);
     expect(titles()).toEqual([TITLE_100]);
     // 80% was recorded too, so it can never fire later this month.
-    const rows = await getPrisma().budgetAlert.findMany({ orderBy: { threshold: "asc" } });
-    expect(rows.map((r) => r.threshold)).toEqual([80, 100]);
+    const rows = await store.rows("budgetAlerts");
+    expect(rows.map((r) => r.threshold as number).sort((a, b) => a - b)).toEqual([80, 100]);
   });
 
   it("does not duplicate alerts when several expenses are saved concurrently", async () => {
@@ -113,7 +113,7 @@ describe("budget alerts: thresholds", () => {
     const t = titles();
     expect(t.filter((x) => x === TITLE_100)).toHaveLength(1);
     expect(t.filter((x) => x === TITLE_80).length).toBeLessThanOrEqual(1);
-    expect(await getPrisma().budgetAlert.count()).toBe(2);
+    expect(await store.count("budgetAlerts")).toBe(2);
   });
 
   it("ignores income", async () => {
@@ -306,7 +306,7 @@ describe("budget alerts: devices and failures", () => {
 
     await spend(owner, food, 170_000);
     expect(ctx.push.sent).toHaveLength(2);
-    const tokens = (await getPrisma().pushDevice.findMany()).map((d) => d.expoPushToken);
+    const tokens = (await store.rows("pushDevices")).map((d) => d.expoPushToken as string);
     expect(tokens).toEqual([tokenOf("owner-phone")]);
   });
 
@@ -314,7 +314,7 @@ describe("budget alerts: devices and failures", () => {
     const { owner, food } = await setup();
     ctx.push.respond = () => ({ ok: false, deviceNotRegistered: false, message: "MessageRateExceeded" });
     expect((await spend(owner, food, 170_000)).id).toBeDefined();
-    expect(await getPrisma().pushDevice.count()).toBe(1);
+    expect(await store.count("pushDevices")).toBe(1);
   });
 
   it("rejects malformed push tokens", async () => {
@@ -349,15 +349,12 @@ describe("budget alerts: devices and failures", () => {
     const { owner } = await setup();
     const other = ctx.user("other");
     await ctx.as(other).put("/api/notifications/devices").send({ token: tokenOf("owner-phone"), platform: "android" });
-    const device = await getPrisma().pushDevice.findUniqueOrThrow({
-      where: { expoPushToken: tokenOf("owner-phone") },
-      include: { user: true },
-    });
-    expect(device.user.email).toBe("other@example.com");
+    const [device] = await store.rows("pushDevices", (d) => d.expoPushToken === tokenOf("owner-phone"));
+    expect((await store.row("users", device!.userId as string)).email).toBe("other@example.com");
 
     await ctx.as(owner).delete("/api/notifications/devices").send({ token: tokenOf("owner-phone") });
-    expect(await getPrisma().pushDevice.count()).toBe(1);
+    expect(await store.count("pushDevices")).toBe(1);
     await ctx.as(other).delete("/api/notifications/devices").send({ token: tokenOf("owner-phone") });
-    expect(await getPrisma().pushDevice.count()).toBe(0);
+    expect(await store.count("pushDevices")).toBe(0);
   });
 });

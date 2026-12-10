@@ -1,6 +1,6 @@
 import type { InvitableRole, MemberDto, MembershipDto } from "../../../shared/api.js";
-import { getPrisma } from "../db/prisma.js";
-import { Prisma } from "../generated/prisma/client.js";
+import { isUniqueViolation } from "../db/errors.js";
+import { getDb } from "../db/firestore.js";
 import * as categoriesRepository from "../repositories/categoriesRepository.js";
 import * as householdsRepository from "../repositories/householdsRepository.js";
 import * as membersRepository from "../repositories/membersRepository.js";
@@ -12,35 +12,27 @@ import { DEFAULT_CATEGORY_NAMES } from "./defaultCategories.js";
 export const alreadyInHousehold = () =>
   conflict("ALREADY_IN_HOUSEHOLD", "You already belong to a household");
 
-export function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
+export { isUniqueViolation };
 
 /** Creates the household and its OWNER membership atomically. */
 export async function createHousehold(
   auth: AuthContext,
   input: { name: string; withDefaultCategories: boolean },
 ): Promise<MembershipDto> {
-  try {
-    return await getPrisma().$transaction(async (tx) => {
-      if (await membersRepository.findByUserId(auth.user.id, tx)) {
-        throw alreadyInHousehold();
-      }
-      const household = await householdsRepository.create(
-        { name: input.name, createdByUserId: auth.user.id },
-        tx,
-      );
-      await membersRepository.create({ householdId: household.id, userId: auth.user.id, role: "OWNER" }, tx);
-      if (input.withDefaultCategories) {
-        await categoriesRepository.createMany(household.id, DEFAULT_CATEGORY_NAMES, tx);
-      }
-      return { household: toHouseholdDto(household), role: "OWNER" as const };
-    });
-  } catch (error) {
-    // Unique(userId) on HouseholdMember: a concurrent create/accept won the race.
-    if (isUniqueViolation(error)) throw alreadyInHousehold();
-    throw error;
-  }
+  // One transaction on the user's document: a concurrent create/accept for the same user is
+  // retried by Firestore, then finds the membership and fails here.
+  return getDb().runTransaction(async (tx) => {
+    if (await membersRepository.findByUserId(auth.user.id, tx)) {
+      throw alreadyInHousehold();
+    }
+    const now = new Date();
+    const household = householdsRepository.create(tx, { name: input.name, createdByUserId: auth.user.id }, now);
+    membersRepository.join(tx, { householdId: household.id, userId: auth.user.id, role: "OWNER" }, now);
+    if (input.withDefaultCategories) {
+      categoriesRepository.createMany(tx, household.id, DEFAULT_CATEGORY_NAMES, now);
+    }
+    return { household: toHouseholdDto(household), role: "OWNER" as const };
+  });
 }
 
 export async function getCurrent(ctx: HouseholdContext): Promise<MembershipDto> {
@@ -75,7 +67,7 @@ export async function updateMemberRole(
   if (member.role === "OWNER") {
     throw forbidden("CANNOT_CHANGE_OWNER", "The household owner's role cannot be changed");
   }
-  return toMemberDto(await membersRepository.updateRole(member.id, role));
+  return toMemberDto(await membersRepository.updateRole(member, role));
 }
 
 /**
@@ -91,5 +83,5 @@ export async function removeMember(ctx: HouseholdContext, memberId: string): Pro
   if (!isSelf && ctx.role !== "OWNER") {
     throw forbidden("INSUFFICIENT_ROLE", "Only the household owner can remove members");
   }
-  await membersRepository.remove(member.id);
+  await membersRepository.remove(member);
 }
