@@ -1,6 +1,7 @@
 # Moving the backend to Firebase (Cloud Functions + Firestore)
 
-Branch: `feature/firebase-migration`. Nothing in this document has been provisioned or deployed yet.
+Branch: `feature/firebase-migration`. Provisioned and deployed to `spendo-budget` on 2026-12-10
+(see [Deployed configuration](#deployed-configuration-2026-12-10)).
 
 ## What changed
 
@@ -122,7 +123,7 @@ $0.10 per GiB-month). Firestore's free quota covers one database per project; th
 I could not load Google Cloud's per-region Firestore price table, so the paid rates for `me-west1` are
 unconfirmed. They only matter above the free quota, which two users stay far below.
 
-## Deployment steps (waiting for your approval; none done)
+## Deployment steps
 
 1. **You**: link a billing account (Blaze) to the Firebase project. Optionally add a budget alert.
 2. Create Firestore (`(default)`, Standard, `me-west1`, or the project's existing location).
@@ -139,3 +140,29 @@ unconfirmed. They only matter above the free quota, which two users stay far bel
    - Excel export.
 
 Render stays as it is (suspended, not deleted) until you decide otherwise.
+
+## Deployed configuration (2026-12-10)
+
+Project `spendo-budget` (the project the production app signs in to). Billing was already enabled.
+There was no Firestore database and no legacy default location before this.
+
+| | Setting |
+| --- | --- |
+| Firestore | `(default)`, Standard edition, Native mode, `me-west1`. Delete protection on; point-in-time recovery off |
+| Security rules | `firestore.rules` released: every direct client read and write is denied |
+| Indexes | None (no query needs a composite index) |
+| Function | `api`, 2nd gen, Node.js 22, `me-west1`, 256 MiB, 1 vCPU, 60 s timeout, concurrency 80, min 0 / max 2 instances, public invoker (every `/api` route still verifies a Firebase ID token) |
+| Function secrets | None. The project id comes from the runtime. Expo enhanced push security is off for `@tamarlaufer/spendo`, so no `EXPO_ACCESS_TOKEN` is needed |
+| Artifact Registry | `gcf-artifacts` in `me-west1`, cleanup policy deletes images older than 1 day |
+
+**API base URL** (`EXPO_PUBLIC_API_URL`, EAS `production` environment only):
+`https://me-west1-spendo-budget.cloudfunctions.net/api`. The app builds `<base>/api/<path>`; the
+function receives `/api/<path>`. The EAS variable that preview and production used to share was
+split: preview keeps the Render URL, production has its own variable.
+
+Checks on the deployed API:
+- `/health` and `/health/ready` return 200; the second confirms the function reaches Firestore.
+- All 33 request URLs the app builds reach the API's token check and are refused without a token
+  (401). A path without the `/api` prefix returns the API's 404.
+- A forged token is refused (401).
+- Direct Firestore REST reads and writes are refused (403).

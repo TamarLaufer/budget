@@ -247,7 +247,11 @@ adb install path/to/build.apk
 Answer **yes** when EAS offers to generate a new Android keystore on the first build. Back it up with
 `npx eas-cli@latest credentials -p android`. The same key must sign every future update.
 Profiles in `eas.json`: `development` (dev client APK), `preview` (release APK for testers),
-`production` (AAB for a future Play Store release).
+`production` (the signed release APK installed on the phones; `APP_VARIANT=production`, EAS
+environment `production`, versionCode incremented by EAS on every build).
+
+The production API URL is `https://me-west1-spendo-budget.cloudfunctions.net/api`, set as the
+production-only `EXPO_PUBLIC_API_URL` in EAS. The app adds `/api/...` to it.
 
 ### Option B — local build on this PC
 
